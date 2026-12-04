@@ -4,10 +4,12 @@
 const { onDocumentWritten } = require("firebase-functions/v2/firestore");
 const { onSchedule } = require("firebase-functions/v2/scheduler");
 const { setGlobalOptions } = require("firebase-functions/v2");
-const admin = require("firebase-admin");
+const { initializeApp } = require("firebase-admin/app");
+const { getFirestore } = require("firebase-admin/firestore");
+const { getMessaging } = require("firebase-admin/messaging");
 
-admin.initializeApp();
-const db = admin.firestore();
+initializeApp();
+const db = getFirestore();
 setGlobalOptions({ region: "southamerica-east1", maxInstances: 5 });
 
 const TZ_OFFSET = "-03:00"; // Argentina, sin horario de verano
@@ -38,7 +40,7 @@ async function send(uid, kind, title, body, tag) {
   const snap = await db.collection("tokens").where("uid", "==", uid).get();
   const tokens = snap.docs.map((d) => d.id);
   if (!tokens.length) return;
-  const res = await admin.messaging().sendEachForMulticast({
+  const res = await getMessaging().sendEachForMulticast({
     tokens,
     data: { title, body: body || "", tag: tag || "" },
     webpush: { headers: { Urgency: "high", TTL: "86400" } },
