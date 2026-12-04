@@ -1,0 +1,111 @@
+rules_version = '2';
+// Pegar en Firebase → Firestore Database → Reglas (o publicar con `firebase deploy --only firestore:rules`).
+// Cada persona es su email (en minúsculas). Un profe y un alumno quedan vinculados
+// por el documento links/{profe}__{alumno}.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signed() { return request.auth != null && request.auth.token.email != null; }
+    function me() { return request.auth.token.email.lower(); }
+    function d() { return request.resource.data; }
+    function r() { return resource.data; }
+    function linkPath(t, s) { return /databases/$(database)/documents/links/$(t + '__' + s); }
+    // Vínculo aceptado (activo o pausado) entre un profe y un alumno.
+    function linked(t, s) {
+      return t is string && s is string && exists(linkPath(t, s))
+        && get(linkPath(t, s)).data.status in ['active', 'inactive'];
+    }
+    function isTrainer() {
+      return get(/databases/$(database)/documents/users/$(me())).data.role == 'trainer';
+    }
+    function sameParties() {
+      return d().trainerId == r().trainerId && d().studentId == r().studentId;
+    }
+    function isParty() { return r().trainerId == me() || r().studentId == me(); }
+
+    // Perfil: nombre, rol, WhatsApp. Cualquiera con cuenta puede leer un perfil puntual
+    // (para agregar alumnos por email) y listar profes (para buscarlos).
+    match /users/{id} {
+      allow get: if signed();
+      allow list: if signed() && r().role == 'trainer';
+      allow create: if signed() && id == me() && d().role in ['trainer', 'student'];
+      allow update: if signed() && id == me() && d().role == r().role;
+    }
+
+    // Ficha médica: solo la persona y sus profes vinculados.
+    match /medical/{id} {
+      allow read: if signed() && (id == me() || linked(me(), id));
+      allow write: if signed() && id == me();
+    }
+
+    match /links/{id} {
+      allow read: if signed() && isParty();
+      allow create: if signed() && id == d().trainerId + '__' + d().studentId && (
+        (d().studentId == me() && d().status == 'pending') ||
+        (d().trainerId == me() && isTrainer() && d().status == 'active'));
+      allow update: if signed() && sameParties() && (
+        r().trainerId == me() ||
+        (r().studentId == me() && d().status == 'pending' && r().status in ['pending', 'rejected']));
+      allow delete: if signed() && isParty();
+    }
+
+    // Horarios, rutinas y precios: los ve cualquiera con cuenta, los edita su profe.
+    match /slots/{id} {
+      allow read: if signed();
+      allow create: if signed() && d().trainerId == me() && isTrainer();
+      allow update: if signed() && r().trainerId == me() && d().trainerId == me();
+      allow delete: if signed() && r().trainerId == me();
+    }
+    match /plans/{id} {
+      allow read: if signed();
+      allow create: if signed() && d().trainerId == me() && isTrainer();
+      allow update: if signed() && r().trainerId == me() && d().trainerId == me();
+      allow delete: if signed() && r().trainerId == me();
+    }
+    match /settings/{id} {
+      allow read: if signed();
+      allow write: if signed() && id == 'prices_' + me() && isTrainer();
+    }
+
+    // Reservas: se leen para calcular cupos. Las crean el alumno o su profe.
+    match /bookings/{id} {
+      allow read: if signed();
+      allow create: if signed() && (
+        (d().studentId == me() && linked(d().trainerId, me())) ||
+        (d().trainerId == me() && linked(me(), d().studentId)));
+      allow update: if signed() && isParty() && sameParties();
+      allow delete: if signed() && isParty();
+    }
+    match /enrollments/{id} {
+      allow read: if signed() && isParty();
+      allow create: if signed() && (
+        (d().studentId == me() && linked(d().trainerId, me())) ||
+        (d().trainerId == me() && linked(me(), d().studentId)));
+      allow update: if signed() && isParty() && sameParties();
+      allow delete: if signed() && isParty();
+    }
+    match /changes/{id} {
+      allow read: if signed() && isParty();
+      allow create: if signed() && d().studentId == me() && linked(d().trainerId, me());
+      allow update: if signed() && isParty() && sameParties();
+      allow delete: if signed() && isParty();
+    }
+
+    // Pagos: los ve el alumno, los marca su profe.
+    match /payments/{id} {
+      allow read: if signed() && isParty();
+      allow create: if signed() && d().trainerId == me() && linked(me(), d().studentId);
+      allow update: if signed() && r().trainerId == me() && sameParties();
+      allow delete: if signed() && r().trainerId == me();
+    }
+
+    // Entrenamientos: los personales los carga el alumno; las clases, su profe.
+    match /logs/{id} {
+      allow read: if signed() && (r().studentId == me() || r().trainerId == me() || linked(me(), r().studentId));
+      allow create: if signed() && (
+        (d().studentId == me() && d().trainerId == null) ||
+        (d().trainerId == me() && linked(me(), d().studentId)));
+      allow update, delete: if signed() && (
+        (r().studentId == me() && r().trainerId == null) || r().trainerId == me());
+    }
+  }
+}
