@@ -24,7 +24,8 @@
       "codebase": "default",
       "ignore": [
         "node_modules"
-      ]
+      ],
+      "runtime": "nodejs24"
     }
   ]
 }
