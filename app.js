@@ -311,6 +311,43 @@ function weekView(){
 }
 
 /* ---------- monthly plan ---------- */
+function pmSel(mk,sid){
+  const mine=D.bookings.filter(b=>b.studentId===sid&&activeB(b)),has=id=>mine.some(b=>b.slotId===id);
+  const pool=D.slots.filter(s=>s.date.startsWith(mk)&&isFuture(s));
+  const picks=[];S.pm.forEach(k=>{const [w,tm]=k.split('|');pool.filter(s=>s.time===tm&&dowOf(s.date)===+w).forEach(s=>picks.push(s))});
+  picks.sort(byDT);
+  const ok=picks.filter(s=>!S.pmEx.has(s.id)&&slotTaken(s)<(s.capacity||1)&&!has(s.id)).map(s=>({id:s.id,date:s.date,time:s.time}));
+  (S.pmAdd||new Map()).forEach(x=>{if(x.date.startsWith(mk)&&!ok.some(o=>o.id&&o.id===x.id)&&!(x.id&&has(x.id))&&!ok.some(o=>o.date===x.date&&o.time===x.time))ok.push(x)});
+  ok.sort(byDT);
+  return {picks,ok,full:picks.filter(s=>slotTaken(s)>=(s.capacity||1)).length};
+}
+function pmDaySheet(d){
+  const mk=d.slice(0,7),sid=S.pmSid||S.me.id,past=d<today();
+  const draw=()=>{
+    const {picks,ok}=pmSel(mk,sid),mine=D.bookings.filter(b=>b.studentId===sid&&b.date===d&&activeB(b));
+    const sl=D.slots.filter(s=>s.date===d).sort((a,b)=>a.time.localeCompare(b.time));
+    const chips=sl.map(s=>{const on=ok.some(x=>x.id===s.id),bk=mine.some(b=>b.slotId===s.id),left=(s.capacity||1)-slotTaken(s),fut=isFuture(s);
+      if(bk)return '<span class="chip" style="opacity:.6">'+esc(s.time)+' · ya reservada</span>';
+      if(fut&&left<=0&&!on)return '<span class="chip" style="opacity:.5">'+esc(s.time)+' · lleno</span>';
+      return '<span class="chip'+(on?' on':'')+'" data-pd="slot" data-id="'+s.id+'">'+esc(s.time)+(fut?' <span class="xs" style="opacity:.7">'+left+' lib.</span>':'')+'</span>'}).join('');
+    const custom=ok.filter(x=>x.date===d&&!x.id).map(x=>'<span class="chip on" data-pd="rm" data-k="'+esc('c|'+x.date+'|'+x.time)+'">'+esc(x.time)+' ✕</span>').join('');
+    const bookedOff=mine.filter(b=>!b.slotId||!sl.some(s=>s.id===b.slotId)).map(b=>'<span class="chip" style="opacity:.6">'+esc(b.time)+' · ya reservada</span>').join('');
+    document.getElementById('pmDS').innerHTML='<h2>'+esc(fDate(d))+'</h2><p class="mut sm" style="margin:4px 0 14px">'+(past?'Este día ya pasó. Sumalo si fuiste, así entra en el plan del mes.':'Tocá un horario para sumarlo o sacarlo del plan.')+'</p>'+
+      '<div class="chips">'+(chips+bookedOff+custom||'<span class="mut sm">No hay horarios publicados este día.</span>')+'</div>'+
+      (past?'<div class="row" style="margin-top:14px"><input id="pdTime" type="time" value="18:00" style="background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:8px 10px;color:var(--ink);font-size:16px"><button class="btn sm g" data-pd="add">+ Sumar otro horario</button></div>':'')+
+      '<button class="btn full" style="margin-top:18px" data-close>Listo</button>';
+  };
+  sheet('<div id="pmDS"></div>');draw();
+  $sh.querySelector('.sheet').onclick=e=>{const b=e.target.closest('[data-pd]');if(!b)return;const k=b.dataset.pd;
+    if(k==='slot'){const s=D.slots.find(x=>x.id===b.dataset.id);if(!s)return;const isPat=S.pm.has(dowOf(s.date)+'|'+s.time)&&isFuture(s);
+      const on=pmSel(mk,sid).ok.some(x=>x.id===s.id);
+      if(isPat){on?S.pmEx.add(s.id):S.pmEx.delete(s.id);if(!on)S.pmAdd.delete(s.id)}
+      else if(on)S.pmAdd.delete(s.id);else S.pmAdd.set(s.id,{id:s.id,date:s.date,time:s.time});}
+    if(k==='rm')S.pmAdd.delete(b.dataset.k);
+    if(k==='add'){const tm=document.getElementById('pdTime').value;if(!tm)return;const sl=D.slots.find(s=>s.date===d&&s.time===tm);
+      if(sl)S.pmAdd.set(sl.id,{id:sl.id,date:d,time:tm});else S.pmAdd.set('c|'+d+'|'+tm,{id:null,date:d,time:tm});}
+    draw();render()};
+}
 function monthPlanView(sid){
   sid=sid||S.me.id;const trv=S.me.role==='trainer';S.pmSid=sid;
   const mk=S.pmMonth||monthKey(),me={id:sid},mine=D.bookings.filter(b=>b.studentId===sid);
@@ -319,7 +356,7 @@ function monthPlanView(sid){
   if(en){
     const pay=payOf(me.id,mk);
     return '<div class="card hero">'+nav+'<div class="between"><span class="mut sm">'+(trv?'Plan del mes':'Tu plan del mes')+'</span>'+(en.status==='confirmed'?'<span class="pill ok"><span class="dot"></span>Confirmado</span>':'<span class="pill warn"><span class="dot"></span>Esperando confirmación</span>')+'</div>'+
-    '<h2 style="margin:8px 0 2px">'+en.perWeek+' '+(en.perWeek===1?'vez':'veces')+' por semana</h2><p class="mut sm">'+esc(patternLabel(en.pattern))+(en.companion?' · acompañado'+(en.companionName?' con '+esc(en.companionName):''):'')+'</p>'+
+    '<h2 style="margin:8px 0 2px">'+(en.perWeek?en.perWeek+' '+(en.perWeek===1?'vez':'veces')+' por semana':en.classes+' clases elegidas')+'</h2><p class="mut sm">'+esc(patternLabel(en.pattern))+(en.companion?' · acompañado'+(en.companionName?' con '+esc(en.companionName):''):'')+'</p>'+
     '<div class="row" style="margin-top:14px;align-items:flex-end;gap:14px"><div class="big" style="font-size:56px">'+money(en.total)+'</div><div class="sm mut" style="padding-bottom:6px">'+en.classes+' clases × '+money(en.pricePerClass)+(en.companion?'<br>por persona':'')+'</div></div>'+
     '<p class="sm" style="margin-top:8px">'+(pay&&pay.paid?'<span style="color:var(--ok)">Pagado</span>':'<span style="color:var(--warn)">Pendiente de pago</span>')+'</p>'+
     '<button class="btn sm w" style="margin-top:14px" data-act="pmCancel" data-id="'+en.id+'">Cancelar plan y volver a armarlo</button></div>';
@@ -327,31 +364,27 @@ function monthPlanView(sid){
   const pool=D.slots.filter(s=>s.date.startsWith(mk)&&isFuture(s));
   const times=[...new Set(pool.map(s=>s.time))].sort();
   if(!times.length)return '<div class="card">'+nav+'<div class="empty">Tu entrenador todavía no publicó horarios para '+MON[+mk.slice(5)-1]+'.</div></div>';
-  if(S.pmFor!==mk+'|'+sid){S.pm=new Set();S.pmEx=new Set();S.pmDuo=false;S.pmDuoName='';S.pmFor=mk+'|'+sid}
+  if(S.pmFor!==mk+'|'+sid){S.pm=new Set();S.pmEx=new Set();S.pmAdd=new Map();S.pmDuo=false;S.pmDuoName='';S.pmFor=mk+'|'+sid}
   const dows=WD.filter(w=>pool.some(s=>dowOf(s.date)===w));
   const cols=dows.map(w=>({w,head:DOW[w]}));
   const cnt=(w,tm)=>pool.filter(s=>s.time===tm&&dowOf(s.date)===w).length;
   const grid=gridTable(cols,times,(c,tm)=>{const n=cnt(c.w,tm);if(!n)return '<span class="gc no"></span>';const k=c.w+'|'+tm,on=S.pm.has(k);return '<button class="gc '+(on?'sel':'av')+'" data-act="pmCell" data-k="'+k+'" aria-pressed="'+on+'">'+(on?'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg>':'<b>'+n+'</b><small>clases</small>')+'</button>'});
   // resulting dates
-  const picks=[];S.pm.forEach(k=>{const [w,tm]=k.split('|');pool.filter(s=>s.time===tm&&dowOf(s.date)===+w).forEach(s=>picks.push(s))});
-  picks.sort(byDT);
-  const ok=picks.filter(s=>!S.pmEx.has(s.id)&&slotTaken(s)<(s.capacity||1)&&!mine.some(b=>b.slotId===s.id&&activeB(b)));
-  const full=picks.filter(s=>slotTaken(s)>=(s.capacity||1)).length;
+  const {picks,ok,full}=pmSel(mk,sid);
   const per=S.pm.size,duo=!!S.pmDuo,pp=pricePer(ok.length,duo),total=pp*ok.length;
   let h='<div class="card wide">'+nav+'<div class="sec" style="margin-top:0">'+(trv?'1. Marcá los turnos que viene cada semana':'1. Marcá los días y horarios que venís cada semana')+'</div>'+grid+
   '<div class="sec">'+(trv?'2. ¿Viene acompañado?':'2. ¿Venís con alguien?')+'</div><label class="chk" style="align-items:center"><input type="checkbox" id="pmDuo" data-act="pmDuo" '+(duo?'checked':'')+'><span>'+(trv?'Viene acompañado/a':'Vengo acompañado/a')+' <span class="mut xs">(precio por persona)</span></span></label>'+
   (duo?'<label class="f"><input id="pmDuoName" placeholder="Nombre de tu acompañante (opcional)" value="'+esc(S.pmDuoName||'')+'"></label>':'');
-  if(per){
+  {
     const [y,m]=mk.split('-').map(Number),first=new Date(y,m-1,1),nd=new Date(y,m,0).getDate(),off=(first.getDay()+6)%7;
     let cells=['L','M','M','J','V','S','D'].map(x=>'<div class="h">'+x+'</div>').join('');
     for(let i=0;i<off;i++)cells+='<div class="d x"></div>';
-    for(let d=1;d<=nd;d++){const ds=mk+'-'+String(d).padStart(2,'0'),ps=picks.filter(s=>s.date===ds);
-      const inc=ps.filter(s=>ok.includes(s)).length,exc=ps.length&&!inc;
-      cells+='<div class="d bk'+(inc?' sel':exc?' av':' off')+(ds===today()?' today':'')+'"'+(ps.length?' data-act="pmDay" data-d="'+ds+'" role="button"':'')+'>'+d+'<span class="dt">'+esc(ps.filter(s=>ok.includes(s)).map(s=>s.time).join(' '))+'</span></div>'}
-    h+='<div class="sec">'+(trv?'3. Revisá sus clases del mes':'3. Revisá tus clases del mes')+'</div><div class="cal">'+cells+'</div><p class="xs mut" style="margin-top:8px">Si algún día no podés, tocalo para sacarlo.'+(full?' '+full+' clase(s) ya están completas y no se cuentan.':'')+'</p>';
+    for(let d=1;d<=nd;d++){const ds=mk+'-'+String(d).padStart(2,'0'),inc=ok.filter(x=>x.date===ds),exc=!inc.length&&picks.some(s=>s.date===ds),had=mine.some(b=>b.date===ds&&activeB(b));
+      cells+='<div class="d bk'+(inc.length?' sel':exc?' av':' off')+(ds===today()?' today':'')+'" data-act="pmDay" data-d="'+ds+'" role="button">'+d+(had&&!inc.length?'<i class="dot" style="color:var(--blue);position:absolute;bottom:4px"></i>':'')+'<span class="dt">'+esc(inc.map(x=>x.time).join(' '))+'</span></div>'}
+    h+='<div class="sec">'+(trv?'3. Revisá sus clases del mes':'3. Revisá tus clases del mes')+'</div><div class="cal">'+cells+'</div><p class="xs mut" style="margin-top:8px">Tocá un día para sumar o sacar clases, también días que ya pasaron.'+(full?' '+full+' clase(s) ya están completas y no se cuentan.':'')+'</p>';
   }
-  h+='<div class="sum"><div><div class="xs mut">'+(per?ok.length+' clases en el mes · '+money(pp)+' c/u'+offTag(pp):'Elegí al menos un horario')+'</div><div class="disp" style="font-size:34px;color:var(--acc)">'+money(total)+'<span class="sm mut" style="font-family:Inter"> '+(duo?'por persona':'el mes')+'</span></div>'+(duo&&per?'<div class="xs mut">Total para los dos: '+money(total*2)+'</div>':'')+'</div>'+
-  (per&&nextTierHint(ok.length,duo)?'<p class="xs" style="color:var(--blue);flex-basis:100%;margin-top:-4px">'+nextTierHint(ok.length,duo)+'</p>':'')+'<button class="btn" data-act="pmGo" '+(ok.length?'':'disabled')+'>'+(trv?'Asignar mes':'Reservar mes')+'</button></div></div>';
+  h+='<div class="sum"><div><div class="xs mut">'+(ok.length?ok.length+' clases en el mes · '+money(pp)+' c/u'+offTag(pp):'Elegí al menos un horario o un día')+'</div><div class="disp" style="font-size:34px;color:var(--acc)">'+money(total)+'<span class="sm mut" style="font-family:Inter"> '+(duo?'por persona':'el mes')+'</span></div>'+(duo&&per?'<div class="xs mut">Total para los dos: '+money(total*2)+'</div>':'')+'</div>'+
+  (ok.length&&nextTierHint(ok.length,duo)?'<p class="xs" style="color:var(--blue);flex-basis:100%;margin-top:-4px">'+nextTierHint(ok.length,duo)+'</p>':'')+'<button class="btn" data-act="pmGo" '+(ok.length?'':'disabled')+'>'+(trv?'Asignar mes':'Reservar mes')+'</button></div></div>';
   return h;
 }
 
@@ -466,7 +499,7 @@ $sh.addEventListener('click',async e=>{
     const all=ids.every(i=>A0.sel.has(i));ids.forEach(i=>all?A0.sel.delete(i):A0.sel.add(i));drawAssign()}
   if(k==='save'){el.disabled=true;const sid=A0.sid,mk=A0.mk;let n=0;
     for(const id of A0.sel){const s=D.slots.find(x=>x.id===id);if(!s||slotTaken(s)>=(s.capacity||1))continue;
-      if(await put('bookings',newId(),{studentId:sid,slotId:s.id,date:s.date,time:s.time,status:'confirmed',assignedBy:'trainer',createdAt:new Date().toISOString()}))n++}
+      if(await put('bookings',newId(),{studentId:sid,slotId:s.id||null,date:s.date,time:s.time,status:'confirmed',assignedBy:'trainer',createdAt:new Date().toISOString()}))n++}
     for(const k of A0.custom){const [d,tm]=k.split('|');if(await put('bookings',newId(),{studentId:sid,slotId:null,date:d,time:tm,status:'confirmed',assignedBy:'trainer',createdAt:new Date().toISOString()}))n++}
     const pr=amPrice(sid,mk,0),en=enrollOf(sid,mk),eid=en?en.id:ctxT()+'_'+sid+'_'+mk;
     const base={...(en||{})};delete base.id;
@@ -819,17 +852,17 @@ const A={
   pmNav(el){const nk=shiftMonth(S.pmMonth||monthKey(),+el.dataset.n);if(nk<monthKey())return;S.pmMonth=nk;render()},
   pmCell(el){const k=el.dataset.k;S.pm.has(k)?S.pm.delete(k):S.pm.add(k);render()},
   pmDuo(){S.pmDuo=!S.pmDuo;render()},
-  pmDay(el){const mk=S.pmMonth||monthKey(),d=el.dataset.d;const ids=D.slots.filter(s=>s.date===d&&S.pm.has(dowOf(d)+'|'+s.time)).map(s=>s.id);const allEx=ids.every(i=>S.pmEx.has(i));ids.forEach(i=>allEx?S.pmEx.delete(i):S.pmEx.add(i));render()},
+  pmDay(el){pmDaySheet(el.dataset.d)},
   pmCancel(el){const en=D.enrollments.find(e=>e.id===el.dataset.id);if(!en)return;
     confirmSheet('Cancelar plan','Se cancelan las clases que quedan de '+fMonth(en.month)+' y podés armar el plan de nuevo.','Cancelar plan',async()=>{
       for(const b of D.bookings.filter(b=>b.enrollmentId===en.id&&activeB(b)&&b.date>=today()))await patch('bookings',b.id,{status:'cancelled'});
       if(await patch('enrollments',en.id,{status:'cancelled'}))toast('Plan cancelado')})},
   pmGo(){
     const mk=S.pmMonth||monthKey(),sid=S.pmSid||S.me.id,trv=S.me.role==='trainer',mine=D.bookings.filter(b=>b.studentId===sid),duo=!!S.pmDuo,dn=(document.getElementById('pmDuoName')||{}).value||'';S.pmDuoName=dn;
-    const picks=D.slots.filter(s=>s.date.startsWith(mk)&&isFuture(s)&&S.pm.has(dowOf(s.date)+'|'+s.time)&&!S.pmEx.has(s.id)&&slotTaken(s)<(s.capacity||1)&&!mine.some(b=>b.slotId===s.id&&activeB(b))).sort(byDT);
+    const picks=pmSel(mk,sid).ok;
     if(!picks.length)return;
     const pat=[...S.pm].map(k=>{const [w,t]=k.split('|');return{dow:+w,time:t}}),per=pat.length,pp=pricePer(picks.length,duo),total=pp*picks.length;
-    sheet('<h2>Plan de '+fMonth(mk)+'</h2><p class="mut" style="margin:6px 0 12px">'+esc(patternLabel(pat))+(duo?' · acompañado':'')+'</p>'+
+    sheet('<h2>Plan de '+fMonth(mk)+'</h2><p class="mut" style="margin:6px 0 12px">'+esc(patternLabel(pat)||'Días sueltos')+(S.pmAdd.size?' + días elegidos a mano':'')+(duo?' · acompañado':'')+'</p>'+
       '<div class="card" style="background:var(--s2)"><div class="between sm"><span class="mut">Clases</span><b>'+picks.length+'</b></div><div class="between sm" style="margin-top:6px"><span class="mut">Precio por clase</span><b>'+money(pp)+'</b></div><div class="between" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--line)"><span>A abonar'+(duo?' por persona':'')+'</span><b class="disp" style="font-size:28px;color:var(--acc)">'+money(total)+'</b></div>'+(duo?'<p class="xs mut" style="margin-top:6px">Total para los dos: '+money(total*2)+'</p>':'')+'</div>'+
       '<p class="mut sm" style="margin-bottom:16px">'+(trv?'Las clases quedan confirmadas y el alumno las ve en su app.':'Tu entrenador tiene que confirmar el plan. Vas a ver las clases en "Mis próximas clases".')+'</p><div class="grid2"><button class="btn g" data-close>Volver</button><button class="btn" id="pmOk">Confirmar</button></div>');
     document.getElementById('pmOk').onclick=async e=>{e.target.disabled=true;
@@ -837,7 +870,7 @@ const A={
       if(!await put('enrollments',eid,{studentId:sid,month:mk,pattern:pat,perWeek:per,companion:duo,companionName:dn.trim(),pricePerClass:pp,classes:picks.length,total,status:trv?'confirmed':'pending',createdAt:new Date().toISOString()})){e.target.disabled=false;return}
       let n=0;for(const s of picks){if(await put('bookings',newId(),{studentId:sid,slotId:s.id,date:s.date,time:s.time,status:trv?'confirmed':'pending',enrollmentId:eid,createdAt:new Date().toISOString()}))n++}
       if(n!==picks.length){const np=pricePer(n,duo);await patch('enrollments',eid,{classes:n,pricePerClass:np,total:np*n})}
-      close();S.pm=new Set();S.pmEx=new Set();render();toast((trv?'Plan asignado: ':'Plan enviado: ')+n+' clases')}},
+      close();S.pm=new Set();S.pmEx=new Set();S.pmAdd=new Map();render();toast((trv?'Plan asignado: ':'Plan enviado: ')+n+' clases')}},
   async enConfirm(el){const en=D.enrollments.find(e=>e.id===el.dataset.id);if(!en)return;
     for(const b of D.bookings.filter(b=>b.enrollmentId===en.id&&b.status==='pending'))await patch('bookings',b.id,{status:'confirmed'});
     if(await patch('enrollments',en.id,{status:'confirmed'}))toast('Plan confirmado')},
