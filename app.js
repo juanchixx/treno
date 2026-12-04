@@ -323,29 +323,45 @@ function pmSel(mk,sid){
 }
 function pmDaySheet(d){
   const mk=d.slice(0,7),sid=S.pmSid||S.me.id,past=d<today();
+  const snap={add:new Map(S.pmAdd),ex:new Set(S.pmEx)};
+  const sl=()=>D.slots.filter(s=>s.date===d).sort((a,b)=>a.time.localeCompare(b.time));
+  const mineDay=()=>D.bookings.filter(b=>b.studentId===sid&&b.date===d&&activeB(b));
   const draw=()=>{
-    const {picks,ok}=pmSel(mk,sid),mine=D.bookings.filter(b=>b.studentId===sid&&b.date===d&&activeB(b));
-    const sl=D.slots.filter(s=>s.date===d).sort((a,b)=>a.time.localeCompare(b.time));
-    const chips=sl.map(s=>{const on=ok.some(x=>x.id===s.id),bk=mine.some(b=>b.slotId===s.id),left=(s.capacity||1)-slotTaken(s),fut=isFuture(s);
-      if(bk)return '<span class="chip" style="opacity:.6">'+esc(s.time)+' · ya reservada</span>';
-      if(fut&&left<=0&&!on)return '<span class="chip" style="opacity:.5">'+esc(s.time)+' · lleno</span>';
-      return '<span class="chip'+(on?' on':'')+'" data-pd="slot" data-id="'+s.id+'">'+esc(s.time)+(fut?' <span class="xs" style="opacity:.7">'+left+' lib.</span>':'')+'</span>'}).join('');
-    const custom=ok.filter(x=>x.date===d&&!x.id).map(x=>'<span class="chip on" data-pd="rm" data-k="'+esc('c|'+x.date+'|'+x.time)+'">'+esc(x.time)+' ✕</span>').join('');
-    const bookedOff=mine.filter(b=>!b.slotId||!sl.some(s=>s.id===b.slotId)).map(b=>'<span class="chip" style="opacity:.6">'+esc(b.time)+' · ya reservada</span>').join('');
-    document.getElementById('pmDS').innerHTML='<h2>'+esc(fDate(d))+'</h2><p class="mut sm" style="margin:4px 0 14px">'+(past?'Este día ya pasó. Sumalo si fuiste, así entra en el plan del mes.':'Tocá un horario para sumarlo o sacarlo del plan.')+'</p>'+
-      '<div class="chips">'+(chips+bookedOff+custom||'<span class="mut sm">No hay horarios publicados este día.</span>')+'</div>'+
-      (past?'<div class="row" style="margin-top:14px"><input id="pdTime" type="time" value="18:00" style="background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:8px 10px;color:var(--ink);font-size:16px"><button class="btn sm g" data-pd="add">+ Sumar otro horario</button></div>':'')+
-      '<button class="btn full" style="margin-top:18px" data-close>Listo</button>';
+    const {ok}=pmSel(mk,sid),mine=mineDay(),added=ok.filter(x=>x.date===d);
+    let h='<div class="between"><h2>'+esc(fDate(d))+'</h2>'+(past?'<span class="pill">Ya pasó</span>':'')+'</div>';
+    if(mine.length)h+='<p class="sm" style="margin-top:10px;color:var(--blue)">Ya tenés reservada'+(mine.length>1?'s':'')+' '+mine.map(b=>esc(b.time)).join(', ')+'.</p>';
+    if(past){
+      if(added.length)h+='<p class="sm" style="margin-top:12px">Sumaste a tu plan:</p><div class="chips" style="margin-top:6px">'+added.map(x=>'<span class="chip on" data-pd="rm" data-k="'+esc(x.id||('c|'+x.date+'|'+x.time))+'">'+esc(x.time)+' ✕</span>').join('')+'</div>';
+      const times=sl().map(s=>s.time).filter(t=>!added.some(x=>x.time===t)&&!mine.some(b=>b.time===t));
+      h+='<div class="card" style="background:var(--s2);margin-top:14px"><h3>¿'+(added.length?'Fuiste a otra clase':'Fuiste a entrenar')+' este día?</h3><p class="mut sm" style="margin:4px 0 12px">Si ya asististe, sumá la clase para que cuente en el plan del mes.</p>'+
+        (times.length?'<div class="chips" style="margin-bottom:10px">'+times.map((t,i)=>'<span class="chip'+(i?'':' on')+'" data-pd="pick" data-t="'+esc(t)+'">'+esc(t)+'</span>').join('')+'</div>':'')+
+        '<label class="f" style="margin-bottom:0">¿A qué hora?<input id="pdTime" type="time" value="'+esc(times[0]||'18:00')+'"></label></div>'+
+        '<div class="grid2" style="margin-top:16px"><button class="btn g" data-pd="cancel">Cancelar</button><button class="btn" data-pd="add">Sí, sumar clase</button></div>'+
+        (added.length?'<button class="btn g full sm" style="margin-top:10px" data-close>Listo, no sumo más</button>':'');
+    }else{
+      const chips=sl().map(s=>{const on=ok.some(x=>x.id===s.id),bk=mine.some(b=>b.slotId===s.id),left=(s.capacity||1)-slotTaken(s);
+        if(bk)return '';
+        if(left<=0&&!on)return '<span class="chip" style="opacity:.5">'+esc(s.time)+' · lleno</span>';
+        return '<span class="chip'+(on?' on':'')+'" data-pd="slot" data-id="'+s.id+'">'+esc(s.time)+' <span class="xs" style="opacity:.7">'+left+' lib.</span></span>'}).join('');
+      h+='<p class="mut sm" style="margin:6px 0 14px">Tocá un horario para sumarlo o sacarlo de tu plan.</p><div class="chips">'+(chips||'<span class="mut sm">No hay horarios libres este día.</span>')+'</div>'+
+        '<div class="grid2" style="margin-top:18px"><button class="btn g" data-pd="cancel">Cancelar</button><button class="btn" data-close>Listo</button></div>';
+    }
+    document.getElementById('pmDS').innerHTML=h;
   };
   sheet('<div id="pmDS"></div>');draw();
   $sh.querySelector('.sheet').onclick=e=>{const b=e.target.closest('[data-pd]');if(!b)return;const k=b.dataset.pd;
+    if(k==='cancel'){S.pmAdd=snap.add;S.pmEx=snap.ex;close();render();return}
+    if(k==='pick'){document.getElementById('pdTime').value=b.dataset.t;$sh.querySelectorAll('[data-pd=pick]').forEach(x=>x.classList.toggle('on',x===b));return}
     if(k==='slot'){const s=D.slots.find(x=>x.id===b.dataset.id);if(!s)return;const isPat=S.pm.has(dowOf(s.date)+'|'+s.time)&&isFuture(s);
       const on=pmSel(mk,sid).ok.some(x=>x.id===s.id);
       if(isPat){on?S.pmEx.add(s.id):S.pmEx.delete(s.id);if(!on)S.pmAdd.delete(s.id)}
       else if(on)S.pmAdd.delete(s.id);else S.pmAdd.set(s.id,{id:s.id,date:s.date,time:s.time});}
     if(k==='rm')S.pmAdd.delete(b.dataset.k);
-    if(k==='add'){const tm=document.getElementById('pdTime').value;if(!tm)return;const sl=D.slots.find(s=>s.date===d&&s.time===tm);
-      if(sl)S.pmAdd.set(sl.id,{id:sl.id,date:d,time:tm});else S.pmAdd.set('c|'+d+'|'+tm,{id:null,date:d,time:tm});}
+    if(k==='add'){const tm=document.getElementById('pdTime').value;if(!tm){toast('Elegí la hora');return}
+      if(mineDay().some(x=>x.time===tm)){toast('Ya tenés esa clase reservada');return}
+      const s0=D.slots.find(s=>s.date===d&&s.time===tm);
+      if(s0)S.pmAdd.set(s0.id,{id:s0.id,date:d,time:tm});else S.pmAdd.set('c|'+d+'|'+tm,{id:null,date:d,time:tm});
+      close();render();toast('Clase del '+fShort(d)+' sumada al plan');return}
     draw();render()};
 }
 function monthPlanView(sid){
