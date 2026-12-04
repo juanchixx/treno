@@ -1,10 +1,10 @@
 // Datos del proyecto de Firebase (Configuración del proyecto → Tus apps → Web).
 // No son secretos: el acceso lo controlan el login y las reglas de Firestore (firestore.rules).
 export const firebaseConfig = {
-  apiKey: "PEGAR_API_KEY",
-  authDomain: "PEGAR_PROYECTO.firebaseapp.com",
-  projectId: "PEGAR_PROYECTO",
-  storageBucket: "PEGAR_PROYECTO.firebasestorage.app",
-  messagingSenderId: "PEGAR",
-  appId: "PEGAR"
+  apiKey: "AIzaSyDF59DBd9N5itz4tMydZwlrMD3N2i9JjgY",
+  authDomain: "treno-f11ea.firebaseapp.com",
+  projectId: "treno-f11ea",
+  storageBucket: "treno-f11ea.firebasestorage.app",
+  messagingSenderId: "639265060701",
+  appId: "1:639265060701:web:7e907c59c63452432e5ab4"
 };
