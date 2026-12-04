@@ -122,6 +122,7 @@ function renderAuth(){
     '<button type="button" class="btn g full gbtn" data-act="google"><svg width="18" height="18" viewBox="0 0 48 48"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>Continuar con Google</button><div class="or"><span>o con tu email</span></div>'+
     '<form id="loginF" class="card"><div id="lerr" class="err" hidden></div><label class="f">Email<input id="lEmail" type="email" autocomplete="username" required></label><label class="f">Contraseña<input id="lPass" type="password" autocomplete="current-password" required></label><button class="btn full">Ingresar</button><button type="button" class="btn g sm full" style="margin-top:10px" data-act="forgot">Olvidé mi contraseña</button></form>'+
     '<button class="btn g full" data-act="goReg">Crear cuenta</button>'+
+    '<p class="mut xs" style="text-align:center;margin-top:18px"><a href="privacidad.html" style="color:inherit">Privacidad</a> · <a href="terminos.html" style="color:inherit">Términos</a></p>'+
     '</div>';
     return;
   }
@@ -133,11 +134,11 @@ function renderAuth(){
     '<label class="f">Email<input id="rEmail" type="email" required value="'+esc(r.email)+'"'+(r.linked?' readonly':'')+'></label>'+
     '<label class="f">WhatsApp (con código de área)<input id="rWa" type="tel" inputmode="tel" placeholder="11 5555 1234" required value="'+esc(r.whatsapp)+'"></label>'+
     (r.linked?'':'<label class="f">Contraseña<input id="rPass" type="password" minlength="6" required autocomplete="new-password"></label>')+
-    (r.role==='trainer'?'<label class="f">Qué das (opcional)<input id="rBio" placeholder="Ej. Funcional y running" value="'+esc(r.bio)+'"></label><button class="btn full">Crear cuenta de profe</button>':'<button class="btn full">Siguiente: ficha médica</button>')+'</form><button class="btn g full" data-act="goLogin">Ya tengo cuenta</button></div>';
+    '<label class="chk"><input type="checkbox" required><span>Acepto los <a href="terminos.html" target="_blank" style="color:var(--acc)">términos</a> y la <a href="privacidad.html" target="_blank" style="color:var(--acc)">política de privacidad</a>.</span></label>'+(r.role==='trainer'?'<label class="f">Qué das (opcional)<input id="rBio" placeholder="Ej. Funcional y running" value="'+esc(r.bio)+'"></label><button class="btn full">Crear cuenta de profe</button>':'<button class="btn full">Siguiente: ficha médica</button>')+'</form><button class="btn g full" data-act="goLogin">Ya tengo cuenta</button></div>';
   }else{
     $app.innerHTML='<div class="wrap auth" style="justify-content:flex-start">'+logo+'<div class="pill acc" style="align-self:flex-start;margin-bottom:10px">Paso 2 de 2</div><h1>Ficha médica</h1><p class="mut" style="margin:8px 0 18px">Tu entrenador la usa para cuidarte. Completá con la verdad.</p>'+
     '<form id="reg2" class="card"><div id="rerr" class="err" hidden></div>'+medFields({})+
-    '<label class="chk"><input type="checkbox" id="mDecl" required><span>Declaro que los datos son verdaderos y que informaré cualquier cambio en mi salud.</span></label>'+
+    '<label class="chk"><input type="checkbox" id="mDecl" required><span>Declaro que los datos son verdaderos, presto mi consentimiento expreso para que Treno guarde esta información de salud y la compartan solo los profes que yo acepte, y voy a informar cualquier cambio.</span></label>'+
     '<div class="grid2"><button type="button" class="btn g" data-act="regBack">Atrás</button><button class="btn">Crear cuenta</button></div></form></div>';
   }
 }
