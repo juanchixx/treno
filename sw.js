@@ -1,6 +1,6 @@
 // Guarda la app para que abra rápido y funcione sin conexión (los datos los cachea Firestore).
 // Al publicar un cambio, subir la versión de CACHE.
-const CACHE = "treno-v6";
+const CACHE = "treno-v7";
 const FILES = ["./", "index.html", "app.js", "fb.js", "firebase-config.js", "manifest.webmanifest", "icons/icon.svg", "icons/mark.svg", "icons/icon-192.png"];
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
@@ -20,5 +20,15 @@ self.addEventListener("fetch", (e) => {
         return r;
       })
       .catch(() => caches.match(e.request).then((r) => r || caches.match("index.html")))
+  );
+});
+// Al tocar una notificación, abrir (o enfocar) Treno.
+self.addEventListener("notificationclick", (e) => {
+  e.notification.close();
+  e.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((cs) => {
+      const c = cs.find((x) => x.url.startsWith(self.registration.scope));
+      return c ? c.focus() : self.clients.openWindow("./");
+    })
   );
 });

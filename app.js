@@ -54,14 +54,14 @@ wa:'<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d=
 
 /* ---------- data ---------- */
 function toast(t){const el=document.createElement('div');el.className='toast';el.textContent=t;document.body.appendChild(el);setTimeout(()=>el.remove(),2400)}
-async function put(col,id,data){if(SCOPED.includes(col)&&!('trainerId' in data))data={...data,trainerId:ctxT()};if(col==='logs'&&!('trainerId' in data))data={...data,trainerId:S.me.role==='trainer'?S.me.id:null};try{await db.collection(col).doc(id).set(data);return true}catch(e){toast(e&&e.code==='quota_exceeded'?'Base de datos llena':'No se pudo guardar');console.error(e);return false}}
-async function patch(col,id,data){try{await db.collection(col).doc(id).update(data);return true}catch(e){toast('No se pudo guardar');console.error(e);return false}}
-async function del(col,id){try{await db.collection(col).doc(id).delete();return true}catch(e){toast('No se pudo borrar');return false}}
+async function put(col,id,data){ntMine(col,id,data);if(SCOPED.includes(col)&&!('trainerId' in data))data={...data,trainerId:ctxT()};if(col==='logs'&&!('trainerId' in data))data={...data,trainerId:S.me.role==='trainer'?S.me.id:null};try{await db.collection(col).doc(id).set(data);return true}catch(e){toast(e&&e.code==='quota_exceeded'?'Base de datos llena':'No se pudo guardar');console.error(e);return false}}
+async function patch(col,id,data){ntMine(col,id,data);try{await db.collection(col).doc(id).update(data);return true}catch(e){toast('No se pudo guardar');console.error(e);return false}}
+async function del(col,id){ntMine(col,id);try{await db.collection(col).doc(id).delete();return true}catch(e){toast('No se pudo borrar');return false}}
 const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 
 let pending=new Set(),slowT=null,unwatch=null,rT=null;
 const softRender=()=>{if(rT)return;rT=requestAnimationFrame(()=>{rT=null;render()})};
-function clearData(){if(unwatch){unwatch();unwatch=null}COLS.forEach(c=>{RAW[c]=[];D[c]=[]});clearTimeout(slowT);S.slow=false;S.err=null}
+function clearData(){NT.base={};if(unwatch){unwatch();unwatch=null}COLS.forEach(c=>{RAW[c]=[];D[c]=[]});clearTimeout(slowT);S.slow=false;S.err=null}
 function subscribe(){
   clearData();pending=new Set(COLS);
   slowT=setTimeout(()=>{if(pending.size){S.slow=true;render()}},10000);
@@ -69,6 +69,7 @@ function subscribe(){
     RAW[c]=docs;
     if(!fromCache)pending.delete(c);
     if(!pending.size){clearTimeout(slowT);S.slow=false}
+    ntCheck(c);
     if(c==='users'&&S.me){const u=userById(S.me.id);if(u)S.me=u}
     softRender();
   },(c,e)=>{pending.delete(c);console.error(c,e);S.err='No se pudieron cargar los datos ('+(e.code||'error')+').';softRender()});
@@ -89,6 +90,110 @@ async function createAccount(email,pass,u){
 
 /* ---------- session ---------- */
 function saveSession(){}
+
+/* ---------- notifications ---------- */
+const NT={base:{},recent:new Map(),WATCH:['bookings','enrollments','changes','payments','links']};
+const ntDef={on:true,turnos:true,pagos:true,vinculos:true,rec:60};
+const ntPrefs=()=>({...ntDef,...((S.me&&S.me.notif)||{})});
+const ntSupported=()=>'Notification' in window;
+const ntPerm=()=>ntSupported()?Notification.permission:'unsupported';
+function ntMine(c,id,d){NT.recent.set(c+'/'+id,{t:Date.now(),st:d&&d.status,paid:d&&d.paid})}
+function ntWasMine(c,id,d){const r=NT.recent.get(c+'/'+id);return !!r&&Date.now()-r.t<15000&&(r.st===undefined||r.st===d.status)&&(r.paid===undefined||r.paid===d.paid)}
+async function ntShow(title,body,tag){
+  const p=ntPrefs();if(!p.on)return;
+  if(document.visibilityState==='visible'){toast(title+(body?' · '+body:''));return}
+  if(ntPerm()!=='granted')return;
+  const o={body,tag:tag||undefined,icon:'icons/icon-192.png',badge:'icons/icon-192.png',lang:'es'};
+  try{const r=navigator.serviceWorker&&await navigator.serviceWorker.getRegistration();if(r){await r.showNotification(title,o);return}}catch(e){}
+  try{new Notification(title,o)}catch(e){}
+}
+function ntCheck(c){
+  if(!NT.WATCH.includes(c)||pending.has(c))return;
+  const cur=new Map(RAW[c].map(d=>[d.id,d])),prev=NT.base[c];
+  NT.base[c]=cur;if(!prev||!S.me)return;
+  const me=S.me.id,tr=S.me.role==='trainer',p=ntPrefs(),out=[];
+  const nm=id=>{const u=userById(id);return u&&u.name?u.name.split(' ')[0]:'Alguien'};
+  const when=d=>fShort(d.date)+' '+d.time;
+  cur.forEach((d,id)=>{
+    if(ntWasMine(c,id,d))return;
+    const o=prev.get(id),was=o&&o.status,st=d.status,isNew=!o;
+    if(c==='bookings'&&p.turnos){
+      if(tr&&tidOf(d)===me){
+        if(isNew&&st==='pending'&&!d.enrollmentId)out.push(['bk-new','Nueva reserva',nm(d.studentId)+' · '+when(d)]);
+        else if(was&&activeB(o)&&st==='cancelled')out.push(['bk-can','Clase cancelada',nm(d.studentId)+' canceló '+when(d)]);
+      }else if(!tr&&d.studentId===me){
+        if(isNew&&st==='confirmed'&&d.assignedBy==='trainer')out.push(['bk-asg','Tu profe te asignó una clase',when(d)+' con '+tName(tidOf(d))]);
+        else if(was==='pending'&&st==='confirmed'&&!d.enrollmentId)out.push(['bk-ok','Clase confirmada',when(d)+' con '+tName(tidOf(d))]);
+        else if(was==='pending'&&st==='rejected'&&!d.enrollmentId)out.push(['bk-no','Reserva rechazada',when(d)]);
+        else if(was==='confirmed'&&st==='cancelled')out.push(['bk-can','Se canceló tu clase',when(d)+' con '+tName(tidOf(d))]);
+      }
+    }
+    if(c==='enrollments'&&p.turnos){
+      const mo=d.month?fMonth(d.month):'';
+      if(tr&&tidOf(d)===me&&isNew&&st==='pending')out.push(['en-new','Nuevo plan para confirmar',nm(d.studentId)+' · '+(d.classes||'')+' clases en '+mo]);
+      if(!tr&&d.studentId===me&&was==='pending'&&st==='confirmed')out.push(['en-ok','Plan confirmado','Tu plan de '+mo+' con '+tName(tidOf(d))+' está confirmado']);
+      if(!tr&&d.studentId===me&&was==='pending'&&st==='rejected')out.push(['en-no','Plan rechazado','Tu profe no pudo confirmar el plan de '+mo]);
+    }
+    if(c==='changes'&&p.turnos){
+      if(tr&&tidOf(d)===me&&isNew&&st==='pending')out.push(['ch-new','Pedido de cambio de horario',nm(d.studentId)+' quiere pasar a '+fShort(d.newDate)+' '+d.newTime]);
+      if(!tr&&d.studentId===me&&was==='pending'&&st==='approved')out.push(['ch-ok','Cambio de horario aprobado','Tu clase pasa a '+fShort(d.newDate)+' '+d.newTime]);
+      if(!tr&&d.studentId===me&&was==='pending'&&st==='rejected')out.push(['ch-no','Cambio de horario rechazado','Tu clase queda en el horario original']);
+    }
+    if(c==='payments'&&p.pagos&&!tr&&d.studentId===me&&d.paid&&!(o&&o.paid))out.push(['pay','Pago registrado',tName(tidOf(d))+' registró tu pago de '+(d.month?fMonth(d.month):'')]);
+    if(c==='links'&&p.vinculos){
+      if(tr&&d.trainerId===me&&isNew&&st==='pending')out.push(['ln-new','Nueva solicitud',nm(d.studentId)+' quiere ser tu alumno']);
+      if(!tr&&d.studentId===me&&st==='active'&&(was==='pending'||(isNew&&d.requestedBy==='trainer')))out.push(['ln-ok','Nuevo profe',tName(d.trainerId)+(isNew?' te sumó como alumno':' aceptó tu solicitud')]);
+    }
+  });
+  const by={};out.forEach(x=>(by[x[0]]=by[x[0]]||[]).push(x));
+  Object.values(by).forEach(g=>{if(g.length===1)ntShow(g[0][1],g[0][2],g[0][0]);else ntShow(g[0][1]+' ('+g.length+')',g.slice(0,3).map(x=>x[2]).join(' · ')+(g.length>3?'…':''),g[0][0])});
+}
+function ntRemind(){
+  if(!S.me)return;const p=ntPrefs();if(!p.on||!p.rec)return;
+  let done;try{done=JSON.parse(localStorage.getItem('treno_rem')||'[]')}catch(e){done=[]}
+  const now=Date.now(),tr=S.me.role==='trainer';
+  const list=(tr?RAW.bookings.filter(b=>tidOf(b)===S.me.id):RAW.bookings.filter(b=>b.studentId===S.me.id)).filter(b=>b.status==='confirmed');
+  const due={};
+  list.forEach(b=>{const t=new Date(b.date+'T'+b.time).getTime(),k=(tr?'t':'s')+b.date+b.time+(tr?'':tidOf(b));if(t-now>0&&t-now<=p.rec*60000&&!done.includes(k))(due[k]=due[k]||[]).push(b)});
+  Object.entries(due).forEach(([k,bs])=>{done.push(k);const b=bs[0],mins=Math.round((new Date(b.date+'T'+b.time)-now)/60000);
+    const inT=mins>=60?'en '+Math.round(mins/60)+' h':'en '+mins+' min';
+    ntShow('Clase '+inT,tr?b.time+' · '+bs.length+' alumno'+(bs.length>1?'s':''):b.time+' con '+tName(tidOf(b)),'rem-'+k)});
+  try{localStorage.setItem('treno_rem',JSON.stringify(done.slice(-200)))}catch(e){}
+}
+setInterval(ntRemind,30000);
+function ntStatusLine(){const s=ntPerm(),p=ntPrefs();
+  if(!p.on)return 'Desactivadas';
+  if(s==='granted')return 'Activadas en este dispositivo';
+  if(s==='denied')return 'Bloqueadas en este navegador';
+  if(s==='unsupported')return 'Solo dentro de la app';
+  return 'Falta activarlas en este dispositivo'}
+function ntSheet(){
+  const draw=()=>{const p=ntPrefs(),s=ntPerm(),tr=S.me.role==='trainer';
+    const sw=(k,l,sub)=>'<label class="chk" style="align-items:center;margin-bottom:12px"><input type="checkbox" data-nk="'+k+'" '+(p[k]?'checked':'')+(p.on||k==='on'?'':' disabled')+'><span>'+l+(sub?'<br><span class="xs mut">'+sub+'</span>':'')+'</span></label>';
+    let h='<h2>Notificaciones</h2><p class="mut sm" style="margin:6px 0 16px">'+ntStatusLine()+'</p>';
+    if(p.on&&s==='default')h+='<button class="btn full" style="margin-bottom:14px" data-nt="perm">Activar en este dispositivo</button>';
+    if(p.on&&s==='denied')h+='<p class="xs" style="color:var(--warn);margin:-6px 0 14px">Las bloqueaste para este sitio. Habilitalas desde la configuración del navegador (el candado al lado de la dirección) y volvé a abrir Treno.</p>';
+    if(p.on&&s==='unsupported')h+='<p class="xs mut" style="margin:-6px 0 14px">Este navegador no muestra avisos del sistema; los vas a ver dentro de Treno. En iPhone, instalá Treno desde Compartir → Agregar a inicio para recibirlos.</p>';
+    h+=sw('on','Recibir notificaciones')+
+      sw('turnos',tr?'Reservas y pedidos':'Mis clases',tr?'Reservas nuevas, planes para confirmar, cancelaciones y cambios de horario':'Confirmaciones, clases asignadas, cancelaciones y cambios de horario')+
+      (tr?'':sw('pagos','Pagos','Cuando tu profe registra un pago'))+
+      sw('vinculos',tr?'Solicitudes de alumnos':'Profes','Cuando '+(tr?'alguien quiere ser tu alumno':'un profe te acepta o te suma'))+
+      '<label class="f">Recordarme cada clase<select data-nk="rec"'+(p.on?'':' disabled')+'>'+[[0,'No recordar'],[30,'30 minutos antes'],[60,'1 hora antes'],[120,'2 horas antes'],[1440,'El día anterior']].map(([v,l])=>'<option value="'+v+'"'+(+p.rec===v?' selected':'')+'>'+l+'</option>').join('')+'</select></label>'+
+      '<p class="xs mut" style="margin-bottom:14px">Los avisos llegan mientras Treno esté abierta o en segundo plano.</p><button class="btn g full" data-close>Listo</button>';
+    document.getElementById('ntS').innerHTML=h};
+  sheet('<div id="ntS"></div>');draw();
+  const box=$sh.querySelector('.sheet');
+  box.onchange=async e=>{const k=e.target.dataset.nk;if(!k)return;const v=k==='rec'?+e.target.value:e.target.checked;
+    const n={...ntPrefs(),[k]:v};S.me={...S.me,notif:n};draw();
+    if(k==='on'&&v&&ntPerm()==='default')await ntAsk(draw);
+    await patch('users',S.me.id,{notif:n})};
+  box.onclick=async e=>{if(e.target.closest('[data-nt=perm]'))await ntAsk(draw)};
+}
+async function ntAsk(after){
+  if(!ntSupported())return;
+  try{const r=await Notification.requestPermission();if(r==='granted'){toast('Notificaciones activadas');try{const g=navigator.serviceWorker&&await navigator.serviceWorker.getRegistration();g&&g.showNotification('Treno',{body:'Así te van a llegar los avisos.',icon:'icons/icon-192.png'})}catch(e){}}}catch(e){}
+  after&&after();
+}
 
 /* ---------- render ---------- */
 function render(){
@@ -217,6 +322,7 @@ me(){
   h+='<div class="card"><h3>'+esc(S.me.name)+'</h3><p class="mut sm" style="margin-top:4px">'+esc(S.me.email)+' · WhatsApp '+esc(S.me.whatsapp)+'</p><button class="btn sm g" style="margin-top:12px" data-act="editMe">Editar datos</button></div>';
   h+='<div class="card"><div class="between"><h3>Ficha médica</h3><button class="btn sm g" data-act="editMed">Editar</button></div>'+medView(m)+'</div>';
   const ls=myLinks().filter(l=>l.status!=='rejected');
+  h+='<div class="card"><div class="between"><div><h3>Notificaciones</h3><p class="mut sm" style="margin-top:4px">'+ntStatusLine()+'</p></div><button class="btn sm g" data-act="ntOpen">Configurar</button></div></div>';
   h+='<div class="card"><div class="between"><h3>Mis profes</h3><button class="btn sm" data-act="addTrainer">+ Agregar</button></div><div class="list" style="margin-top:8px">'+(ls.length?ls.map(l=>{const u=userById(l.trainerId)||{};return '<div class="item"><div class="av">'+esc(initials(u.name))+'</div><div class="grow"><b>'+esc(u.name||l.trainerId)+'</b><div class="xs mut">'+(l.status==='pending'?'Solicitud enviada':l.status==='inactive'?'Inactivo':'Vinculado')+'</div></div>'+(u.whatsapp?'<a class="btn sm wa" aria-label="WhatsApp" target="_blank" rel="noopener" href="'+esc(waLink(u.whatsapp))+'">'+IC.wa+'</a>':'')+'<button class="btn sm w" data-act="unlinkTrainer" data-id="'+esc(l.id)+'">'+(l.status==='pending'?'Cancelar':'Desvincular')+'</button></div>'}).join(''):'<div class="empty">Sin profes vinculados.</div>')+'</div></div>';
   const cl=linkOf(ctxT(),S.me.id),since=cl&&cl.createdAt?cl.createdAt.slice(0,7):'';
   const hist=[0,1,2,3,4,5].map(i=>shiftMonth(mk,-i)).filter((k,i)=>!i||!since||k>=since);
@@ -776,6 +882,7 @@ function editPersonSheet(u,isTrainer){
 
 /* ---------- actions ---------- */
 const A={
+  ntOpen(){ntSheet()},
   goReg(){S.authMode='reg';S.regStep=1;renderAuth()},
   goLogin(){if(S.reg&&S.reg.linked)FB.signOut();S.reg={};S.authMode='login';renderAuth()},
   async google(el){el.disabled=true;try{await FB.google()}catch(e){if(e&&e.code!=='auth/popup-closed-by-user'&&e.code!=='auth/cancelled-popup-request')toast(authMsg(e))}el.disabled=false},
@@ -785,7 +892,7 @@ const A={
   regBack(){S.regStep=1;renderAuth()},
   regRole(el){const g=id=>(document.getElementById(id)||{}).value;S.reg={...S.reg,role:el.dataset.r,name:g('rName')||S.reg.name,email:g('rEmail')||S.reg.email,whatsapp:g('rWa')||S.reg.whatsapp};renderAuth()},
   logout(){clearData();FB.signOut();S.me=null;S.view='home';S.pmMonth=null;S.pmFor=null;S.ctxT=null;S.tmMonth=null;S.wk=null;S.sub=null;S.authMode='login';render()},
-  logoutAsk(){sheet('<h2>'+esc(S.me.name)+'</h2><p class="mut" style="margin:6px 0 18px">'+esc(S.me.email)+' · '+(S.me.role==='trainer'?'Entrenador':'Alumno')+'</p>'+(S.me.role==='trainer'?'<button class="btn g full" style="margin-bottom:10px" id="edT">Editar mis datos y WhatsApp</button>':'')+'<button class="btn w full" id="lo">Cerrar sesión</button>');document.getElementById('lo').onclick=()=>{close();A.logout()};const ed=document.getElementById('edT');if(ed)ed.onclick=()=>editPersonSheet(S.me,false)},
+  logoutAsk(){sheet('<h2>'+esc(S.me.name)+'</h2><p class="mut" style="margin:6px 0 18px">'+esc(S.me.email)+' · '+(S.me.role==='trainer'?'Entrenador':'Alumno')+'</p>'+(S.me.role==='trainer'?'<button class="btn g full" style="margin-bottom:10px" id="edT">Editar mis datos y WhatsApp</button>':'')+'<button class="btn g full" style="margin-bottom:10px" id="ntB">Notificaciones · <span class="mut">'+ntStatusLine()+'</span></button><button class="btn w full" id="lo">Cerrar sesión</button>');document.getElementById('ntB').onclick=()=>ntSheet();document.getElementById('lo').onclick=()=>{close();A.logout()};const ed=document.getElementById('edT');if(ed)ed.onclick=()=>editPersonSheet(S.me,false)},
   bookSlot(el){const s=D.slots.find(x=>x.id===el.dataset.id);if(!s)return;
     confirmSheet('Reservar clase',esc(fDate(s.date))+' a las '+esc(s.time)+'. Tu entrenador la tiene que confirmar.','Reservar',async()=>{
       if(slotTaken(s)>=(s.capacity||1)){toast('Ese horario se completó');return}
