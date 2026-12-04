@@ -152,7 +152,14 @@ details.card>summary::-webkit-details-marker{display:none}
 .auth{min-height:100svh;display:flex;flex-direction:column;justify-content:center}
 .logo{display:flex;align-items:center;gap:10px;margin-bottom:26px}
 .logo b{font-family:"Barlow Condensed",sans-serif;font-size:30px;font-weight:800;letter-spacing:-.01em}
-.mark{width:40px;height:40px;border-radius:12px;background:var(--acc);display:grid;place-items:center}
+.tm{color:var(--acc);display:block}
+.tload{min-height:70vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;color:var(--mut);font-size:14px}
+.tl{overflow:visible}
+.tl path{fill:var(--acc);fill-opacity:0;stroke:var(--acc);stroke-width:12;stroke-linejoin:round;stroke-dasharray:1 1;stroke-dashoffset:1;animation:tdraw 2.2s cubic-bezier(.6,0,.3,1) infinite}
+.tl path:nth-child(2){animation-delay:.18s}
+.tl path:nth-child(3){animation-delay:.36s}
+@keyframes tdraw{0%{stroke-dashoffset:1;fill-opacity:0;opacity:1}40%{stroke-dashoffset:0;fill-opacity:0}58%{fill-opacity:1;stroke-dashoffset:0}84%{fill-opacity:1;opacity:1;stroke-dashoffset:0}100%{fill-opacity:1;opacity:0;stroke-dashoffset:0}}
+@media (prefers-reduced-motion:reduce){.tl path{animation:tpulse 1.6s ease-in-out infinite;stroke-dashoffset:0;fill-opacity:1}@keyframes tpulse{50%{opacity:.4}}}
 .demo{font-size:14px;color:var(--mut);border:1px dashed var(--line);border-radius:14px;padding:12px 14px;margin-top:16px}
 .demo code{color:var(--ink)}
 .empty{color:var(--mut);text-align:center;padding:22px 8px;font-size:15px}
@@ -202,7 +209,7 @@ details.card>summary::-webkit-details-marker{display:none}
 </head>
 <body>
 
-<div id="app"><div class="msg">Cargando Treno…</div></div>
+<div id="app"><div class="tload" role="status" aria-label="Cargando Treno"><svg class="tl" width="96" height="96" viewBox="251 258 1000 1000" aria-hidden="true"><path pathLength="1" d="M616 1135 C615 1135 615 1134 616 1134 C617 1133 648 1034 674 945 C681 921 707 835 724 780 C728 765 735 742 739 730 C760 660 764 650 776 630 C789 608 809 586 826 572 C830 569 833 566 833 566 C833 565 834 565 834 565 C835 565 838 563 841 561 C868 543 901 531 934 528 C940 528 972 527 1005 527 C1071 527 1074 527 1090 521 C1109 514 1128 498 1139 480 C1143 472 1148 460 1161 414 C1168 392 1170 384 1169 383 C1168 380 937 381 916 383 C846 392 787 418 732 464 C720 474 690 503 691 504 C692 504 690 506 688 508 C682 514 666 536 658 549 C636 584 627 608 607 672 C588 735 582 756 572 788 C566 806 556 841 548 866 C541 890 530 927 524 948 C517 968 511 991 509 997 C507 1003 500 1026 493 1048 C469 1126 468 1132 468 1134 L467 1136 L542 1136 C586 1136 616 1136 616 1135 Z"/><path pathLength="1" d="M610 526 C610 526 615 518 621 510 C643 476 669 446 697 424 C702 419 707 415 708 414 C708 413 709 413 710 413 C710 413 712 412 714 410 C716 408 718 407 718 407 C718 407 724 403 731 398 C739 393 747 388 749 387 C751 386 753 384 753 383 C753 381 748 381 592 381 L432 382 L424 384 C396 392 370 413 360 439 C356 449 332 524 333 526 C333 527 607 528 610 526 Z"/><path pathLength="1" d="M696 1120 C726 1103 750 1074 759 1043 C763 1031 771 1004 780 973 C785 959 792 935 796 920 C801 905 809 878 814 860 C820 843 834 794 847 753 C860 712 872 672 874 666 C875 660 881 642 886 626 C896 592 896 592 886 597 C860 610 832 639 818 667 C808 688 810 680 760 845 C750 880 736 927 729 949 C722 971 710 1012 702 1040 C693 1068 684 1099 681 1108 C677 1121 676 1127 676 1127 C678 1128 689 1124 696 1120 Z"/></svg><div>Cargando Treno…</div></div></div>
 <div id="sheetHost"></div>
 
 <script src="app.js"></script>

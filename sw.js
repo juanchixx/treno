@@ -1,7 +1,7 @@
 // Guarda la app para que abra rápido y funcione sin conexión (los datos los cachea Firestore).
 // Al publicar un cambio, subir la versión de CACHE.
-const CACHE = "treno-v3";
-const FILES = ["./", "index.html", "app.js", "fb.js", "firebase-config.js", "manifest.webmanifest", "icons/icon.svg", "icons/icon-192.png"];
+const CACHE = "treno-v4";
+const FILES = ["./", "index.html", "app.js", "fb.js", "firebase-config.js", "manifest.webmanifest", "icons/icon.svg", "icons/mark.svg", "icons/icon-192.png"];
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
 });
