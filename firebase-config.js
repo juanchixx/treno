@@ -10,4 +10,4 @@ export const firebaseConfig = {
 };
 
 // Clave pública para avisos push (Cloud Messaging → Certificados push web).
-export const vapidKey = "";
+export const vapidKey = "BG0xMXHV-SAlTNzRz7kVJCaW0Xzc24qvlOYRPZN5dgcbs8rt0SV9UEpqY6-ZjQPtW2-_eddJP4FpFVe0tgmeHWI";
