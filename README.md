@@ -20,8 +20,9 @@ App web para entrenar con tus profes y por tu cuenta.
 2. Authentication → Método de acceso → activar **Correo electrónico/contraseña**.
 3. Firestore Database → crear base (modo producción).
 4. Firestore → Reglas → pegar el contenido de `firestore.rules` y publicar.
-5. Configuración del proyecto → Tus apps → agregar app Web y copiar el `firebaseConfig` en `firebase-config.js`.
-6. Authentication → Configuración → Dominios autorizados → agregar `juanchixx.github.io`.
+5. Authentication → Método de acceso → activar también **Google** (opcional).
+6. Configuración del proyecto → Tus apps → agregar app Web y copiar el `firebaseConfig` en `firebase-config.js`.
+7. Authentication → Configuración → Dominios autorizados → agregar `juanchixx.github.io`.
 
 ## Probar en la compu
 

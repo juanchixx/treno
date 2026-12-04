@@ -78,7 +78,7 @@ async function startSession(email){
   if(!u)return false;
   S.me=u;S.view='home';subscribe();render();return true;
 }
-const authMsg=e=>({'auth/invalid-credential':'Email o contraseña incorrectos.','auth/wrong-password':'Email o contraseña incorrectos.','auth/user-not-found':'Email o contraseña incorrectos.','auth/invalid-email':'Ese email no es válido.','auth/email-already-in-use':'Ya existe una cuenta con ese email.','auth/weak-password':'La contraseña tiene que tener al menos 6 caracteres.','auth/too-many-requests':'Demasiados intentos. Probá de nuevo en un rato.','auth/network-request-failed':'Sin conexión. Revisá internet.'}[e&&e.code]||'No se pudo completar. Probá de nuevo.');
+const authMsg=e=>({'auth/invalid-credential':'Email o contraseña incorrectos.','auth/wrong-password':'Email o contraseña incorrectos.','auth/user-not-found':'Email o contraseña incorrectos.','auth/invalid-email':'Ese email no es válido.','auth/email-already-in-use':'Ya existe una cuenta con ese email.','auth/weak-password':'La contraseña tiene que tener al menos 6 caracteres.','auth/too-many-requests':'Demasiados intentos. Probá de nuevo en un rato.','auth/network-request-failed':'Sin conexión. Revisá internet.','auth/popup-blocked':'El navegador bloqueó la ventana de Google. Permití ventanas emergentes y probá de nuevo.','auth/account-exists-with-different-credential':'Ese email ya tiene cuenta con contraseña. Entrá con tu email.','auth/unauthorized-domain':'Este sitio no está autorizado en Firebase.'}[e&&e.code]||'No se pudo completar. Probá de nuevo.');
 async function createAccount(email,pass,u){
   S.registering=true;
   try{if(FB.email()!==email)await FB.signUp(email,pass)}catch(e){S.registering=false;return authMsg(e)}
@@ -119,6 +119,7 @@ function renderAuth(){
   const logo='<div class="logo"><div class="mark"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#0b0c0e" stroke-width="2.6" stroke-linecap="round"><path d="M6 5v14M18 5v14M2.5 9v6M21.5 9v6M6 12h12"/></svg></div><b>Treno</b></div>';
   if(S.authMode==='login'){
     $app.innerHTML='<div class="wrap auth">'+logo+'<h1>Tu entrenamiento,<br>con tus profes y por tu cuenta</h1><p class="mut" style="margin:10px 0 22px">Clases, pagos, rutinas, tu racha y todo lo que entrenás en un solo lugar.</p>'+
+    '<button type="button" class="btn g full gbtn" data-act="google"><svg width="18" height="18" viewBox="0 0 48 48"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>Continuar con Google</button><div class="or"><span>o con tu email</span></div>'+
     '<form id="loginF" class="card"><div id="lerr" class="err" hidden></div><label class="f">Email<input id="lEmail" type="email" autocomplete="username" required></label><label class="f">Contraseña<input id="lPass" type="password" autocomplete="current-password" required></label><button class="btn full">Ingresar</button><button type="button" class="btn g sm full" style="margin-top:10px" data-act="forgot">Olvidé mi contraseña</button></form>'+
     '<button class="btn g full" data-act="goReg">Crear cuenta</button>'+
     '</div>';
@@ -129,9 +130,9 @@ function renderAuth(){
     $app.innerHTML='<div class="wrap auth">'+logo+'<div class="pill acc" style="align-self:flex-start;margin-bottom:10px">'+(r.role==='trainer'?'Cuenta de profe':'Paso 1 de 2')+'</div><h1>Creá tu cuenta</h1><p class="mut" style="margin:8px 0 14px">¿Cómo vas a usar Treno?</p><div class="seg"><button type="button" data-act="regRole" data-r="student" class="'+(r.role!=='trainer'?'on':'')+'">Entreno</button><button type="button" data-act="regRole" data-r="trainer" class="'+(r.role==='trainer'?'on':'')+'">Soy profe</button></div>'+
     '<form id="reg1" class="card"><div id="rerr" class="err" hidden></div>'+
     '<label class="f">Nombre y apellido<input id="rName" required value="'+esc(r.name)+'"></label>'+
-    '<label class="f">Email<input id="rEmail" type="email" required value="'+esc(r.email)+'"></label>'+
+    '<label class="f">Email<input id="rEmail" type="email" required value="'+esc(r.email)+'"'+(r.linked?' readonly':'')+'></label>'+
     '<label class="f">WhatsApp (con código de área)<input id="rWa" type="tel" inputmode="tel" placeholder="11 5555 1234" required value="'+esc(r.whatsapp)+'"></label>'+
-    '<label class="f">Contraseña<input id="rPass" type="password" minlength="6" required autocomplete="new-password"></label>'+
+    (r.linked?'':'<label class="f">Contraseña<input id="rPass" type="password" minlength="6" required autocomplete="new-password"></label>')+
     (r.role==='trainer'?'<label class="f">Qué das (opcional)<input id="rBio" placeholder="Ej. Funcional y running" value="'+esc(r.bio)+'"></label><button class="btn full">Crear cuenta de profe</button>':'<button class="btn full">Siguiente: ficha médica</button>')+'</form><button class="btn g full" data-act="goLogin">Ya tengo cuenta</button></div>';
   }else{
     $app.innerHTML='<div class="wrap auth" style="justify-content:flex-start">'+logo+'<div class="pill acc" style="align-self:flex-start;margin-bottom:10px">Paso 2 de 2</div><h1>Ficha médica</h1><p class="mut" style="margin:8px 0 18px">Tu entrenador la usa para cuidarte. Completá con la verdad.</p>'+
@@ -716,17 +717,18 @@ function openPlanSheet(id){const p=D.plans.find(x=>x.id===id);if(!p)return;sheet
 function editPersonSheet(u,isTrainer){
   sheet('<h2>Editar datos</h2><form style="margin-top:14px"><label class="f">Nombre<input id="eName" required value="'+esc(u.name)+'"></label><label class="f">WhatsApp<input id="eWa" type="tel" required value="'+esc(u.whatsapp)+'"></label>'+
   (isTrainer?'<label class="f">Cuota mensual ($)<input id="eFee" inputmode="numeric" value="'+esc(u.fee||'')+'"></label>':'')+
-  '<label class="f">Nueva contraseña (dejar vacío para no cambiarla)<input id="ePass" type="password" minlength="6" autocomplete="new-password"></label><button class="btn full">Guardar</button></form>',
+  (FB.hasPassword()?'<label class="f">Nueva contraseña (dejar vacío para no cambiarla)<input id="ePass" type="password" minlength="6" autocomplete="new-password"></label>':'')+'<button class="btn full">Guardar</button></form>',
   async()=>{const data={name:document.getElementById('eName').value.trim(),whatsapp:document.getElementById('eWa').value.trim()};
     if(isTrainer)data.fee=Number(document.getElementById('eFee').value.replace(/\D/g,''))||0;
-    const pw=document.getElementById('ePass').value;if(pw){try{await FB.setPassword(pw)}catch(e){toast(e&&e.code==='auth/requires-recent-login'?'Para cambiar la contraseña, cerrá sesión y volvé a entrar':authMsg(e));return false}}
+    const pw=(document.getElementById('ePass')||{}).value;if(pw){try{await FB.setPassword(pw)}catch(e){toast(e&&e.code==='auth/requires-recent-login'?'Para cambiar la contraseña, cerrá sesión y volvé a entrar':authMsg(e));return false}}
     const ok=await patch('users',u.id,data);if(ok)toast('Datos guardados');return ok});
 }
 
 /* ---------- actions ---------- */
 const A={
   goReg(){S.authMode='reg';S.regStep=1;renderAuth()},
-  goLogin(){S.authMode='login';renderAuth()},
+  goLogin(){if(S.reg&&S.reg.linked)FB.signOut();S.reg={};S.authMode='login';renderAuth()},
+  async google(el){el.disabled=true;try{await FB.google()}catch(e){if(e&&e.code!=='auth/popup-closed-by-user'&&e.code!=='auth/cancelled-popup-request')toast(authMsg(e))}el.disabled=false},
   async forgot(){const em=(document.getElementById('lEmail').value||'').trim().toLowerCase(),er=document.getElementById('lerr');
     if(!em){er.textContent='Escribí tu email arriba y tocá de nuevo.';er.hidden=false;return}
     try{await FB.resetPassword(em);er.hidden=true;toast('Te mandamos un mail para cambiar la contraseña')}catch(e){er.textContent=authMsg(e);er.hidden=false}},
@@ -872,7 +874,7 @@ document.addEventListener('submit',async e=>{
     if(!validId(em)){er.textContent='Ese email tiene caracteres no válidos.';er.hidden=false;return}
     if(waNum(document.getElementById('rWa').value).length<8){er.textContent='Revisá el número de WhatsApp.';er.hidden=false;return}
     const role=S.reg.role==='trainer'?'trainer':'student';
-    S.reg={role,name:document.getElementById('rName').value.trim(),email:em,whatsapp:document.getElementById('rWa').value.trim(),pass:document.getElementById('rPass').value};
+    S.reg={role,name:document.getElementById('rName').value.trim(),email:em,whatsapp:document.getElementById('rWa').value.trim(),pass:(document.getElementById('rPass')||{}).value||'',linked:S.reg.linked};
     if(role==='trainer'){const u={role:'trainer',name:S.reg.name,email:em,whatsapp:S.reg.whatsapp,bio:((document.getElementById('rBio')||{}).value||'').trim(),createdAt:new Date().toISOString()};
       const btn=f.querySelector('button:not([type=button])');btn.disabled=true;
       const msg=await createAccount(em,S.reg.pass,u);if(msg){er.textContent=msg;er.hidden=false;btn.disabled=false}else toast('¡Bienvenido/a a Treno!');return}
@@ -895,7 +897,7 @@ function boot(){
     if(S.registering)return;
     const em=user.email.toLowerCase();
     if(S.me&&S.me.id===em)return;
-    if(!await startSession(em)){S.me=null;S.authMode='reg';S.regStep=1;S.reg={email:em};render();toast('Terminá de crear tu perfil')}
+    if(!await startSession(em)){S.me=null;S.authMode='reg';S.regStep=1;S.reg={email:em,name:user.displayName||'',linked:true};render();toast('Contanos un poco más para terminar tu cuenta')}
   });
 }
 if(window.FB)boot();else{window.addEventListener('fb-ready',boot,{once:true});setTimeout(()=>{if(!window.FB){$app.innerHTML='<div class="wrap"><div class="card"><h2>No se pudo conectar</h2><p class="mut" style="margin:8px 0 14px">Revisá tu conexión a internet y volvé a intentar.</p><button class="btn full" onclick="location.reload()">Reintentar</button></div></div>'}},12000)}

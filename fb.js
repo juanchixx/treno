@@ -1,7 +1,7 @@
 // Conexión con Firebase: login (Authentication) y datos en vivo (Firestore).
 // app.js no usa Firebase directo: habla con window.FB, que expone una interfaz chica.
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import { getAuth, connectAuthEmulator, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, sendPasswordResetEmail, updatePassword } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { getAuth, connectAuthEmulator, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, sendPasswordResetEmail, updatePassword, GoogleAuthProvider, signInWithPopup } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { initializeFirestore, connectFirestoreEmulator, persistentLocalCache, persistentMultipleTabManager, collection, doc, query, where, getDoc, setDoc, updateDoc, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { firebaseConfig } from "./firebase-config.js";
 
@@ -157,6 +157,12 @@ try {
     signOut: () => signOut(auth),
     resetPassword: (em) => sendPasswordResetEmail(auth, em),
     setPassword: (pw) => updatePassword(auth.currentUser, pw),
+    hasPassword: () => !!(auth.currentUser && auth.currentUser.providerData.some((p) => p.providerId === "password")),
+    google: () => {
+      const p = new GoogleAuthProvider();
+      p.setCustomParameters({ prompt: "select_account" });
+      return signInWithPopup(auth, p);
+    },
   };
 } catch (e) {
   console.error(e);
