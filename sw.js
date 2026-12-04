@@ -1,6 +1,6 @@
 // Guarda la app para que abra rápido y funcione sin conexión (los datos los cachea Firestore).
 // Al publicar un cambio, subir la versión de CACHE.
-const CACHE = "treno-v7";
+const CACHE = "treno-v8";
 const FILES = ["./", "index.html", "app.js", "fb.js", "firebase-config.js", "manifest.webmanifest", "icons/icon.svg", "icons/mark.svg", "icons/icon-192.png"];
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
@@ -29,6 +29,20 @@ self.addEventListener("notificationclick", (e) => {
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((cs) => {
       const c = cs.find((x) => x.url.startsWith(self.registration.scope));
       return c ? c.focus() : self.clients.openWindow("./");
+    })
+  );
+});
+
+// Avisos push enviados por Cloud Functions (mensajes "data": title, body, tag).
+self.addEventListener("push", (e) => {
+  let p = {};
+  try { p = e.data.json(); } catch (x) {}
+  const d = p.data || p;
+  if (!d.title) return;
+  e.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((cs) => {
+      if (cs.some((c) => c.visibilityState === "visible")) return; // la app abierta ya lo muestra
+      return self.registration.showNotification(d.title, { body: d.body || "", tag: d.tag || undefined, icon: "icons/icon-192.png", badge: "icons/icon-192.png", lang: "es" });
     })
   );
 });

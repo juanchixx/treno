@@ -27,3 +27,21 @@ App web para entrenar con tus profes y por tu cuenta.
 ## Probar en la compu
 
 Con [Firebase CLI](https://firebase.google.com/docs/cli): `firebase emulators:start --only auth,firestore --project demo-treno`, servir la carpeta (por ejemplo `python3 -m http.server 5500`) y abrir `http://localhost:5500/?emu`.
+
+## Notificaciones
+
+- Dentro de la app: avisos y recordatorios mientras Treno está abierta (en `app.js`, sección notifications). Cada persona los configura desde su perfil o tocando su avatar.
+- Con la app cerrada: Cloud Functions en `functions/` mandan avisos push por Firebase Cloud Messaging. Necesitan el plan Blaze y la clave web en `vapidKey` (`firebase-config.js`).
+- Los dispositivos se guardan en `tokens/{token}`. Las preferencias, en `users/{email}.notif`.
+
+### Deploy (desde Google Cloud Shell o tu compu)
+
+```
+npm i -g firebase-tools
+firebase login
+git clone https://github.com/juanchixx/treno && cd treno
+cd functions && npm i && cd ..
+firebase deploy --only functions,firestore:rules
+```
+
+La región de las funciones (`southamerica-east1`, en `functions/index.js`) tiene que ser la misma que la de la base de Firestore.

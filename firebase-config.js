@@ -8,3 +8,6 @@ export const firebaseConfig = {
   messagingSenderId: "639265060701",
   appId: "1:639265060701:web:7e907c59c63452432e5ab4"
 };
+
+// Clave pública para avisos push (Cloud Messaging → Certificados push web).
+export const vapidKey = "";

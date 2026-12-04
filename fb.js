@@ -3,7 +3,8 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, connectAuthEmulator, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, sendPasswordResetEmail, updatePassword, GoogleAuthProvider, signInWithPopup } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { initializeFirestore, connectFirestoreEmulator, persistentLocalCache, persistentMultipleTabManager, collection, doc, query, where, getDoc, setDoc, updateDoc, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { firebaseConfig } from "./firebase-config.js";
+import { getMessaging, getToken, deleteToken, isSupported } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging.js";
+import { firebaseConfig, vapidKey } from "./firebase-config.js";
 
 let FB;
 try {
@@ -157,6 +158,21 @@ try {
     signOut: () => signOut(auth),
     resetPassword: (em) => sendPasswordResetEmail(auth, em),
     setPassword: (pw) => updatePassword(auth.currentUser, pw),
+    // Avisos push (llegan aunque Treno esté cerrada). Guarda el token del dispositivo en tokens/{token}.
+    async pushEnable(email) {
+      if (!vapidKey || !(await isSupported().catch(() => false)) || !("serviceWorker" in navigator)) return null;
+      const reg = await navigator.serviceWorker.register("sw.js");
+      const token = await getToken(getMessaging(app), { vapidKey, serviceWorkerRegistration: reg });
+      if (token) await setDoc(doc(fs, "tokens", token), { uid: email, ua: navigator.userAgent.slice(0, 120), updatedAt: new Date().toISOString() });
+      return token;
+    },
+    async pushDisable() {
+      try {
+        const m = getMessaging(app), reg = await navigator.serviceWorker.getRegistration();
+        const t = await getToken(m, { vapidKey, serviceWorkerRegistration: reg }).catch(() => null);
+        if (t) { await deleteDoc(doc(fs, "tokens", t)).catch(() => {}); await deleteToken(m); }
+      } catch (e) {}
+    },
     hasPassword: () => !!(auth.currentUser && auth.currentUser.providerData.some((p) => p.providerId === "password")),
     google: () => {
       const p = new GoogleAuthProvider();

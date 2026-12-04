@@ -98,6 +98,12 @@ service cloud.firestore {
       allow delete: if signed() && r().trainerId == me();
     }
 
+    // Dispositivos para avisos push: cada uno maneja los suyos. Las Cloud Functions los leen con permisos de admin.
+    match /tokens/{t} {
+      allow create, update: if signed() && d().uid == me();
+      allow get, delete: if signed() && r().uid == me();
+    }
+
     // Entrenamientos: los personales los carga el alumno; las clases, su profe.
     match /logs/{id} {
       allow read: if signed() && (r().studentId == me() || r().trainerId == me() || linked(me(), r().studentId));

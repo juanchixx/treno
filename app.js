@@ -54,8 +54,8 @@ wa:'<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d=
 
 /* ---------- data ---------- */
 function toast(t){const el=document.createElement('div');el.className='toast';el.textContent=t;document.body.appendChild(el);setTimeout(()=>el.remove(),2400)}
-async function put(col,id,data){ntMine(col,id,data);if(SCOPED.includes(col)&&!('trainerId' in data))data={...data,trainerId:ctxT()};if(col==='logs'&&!('trainerId' in data))data={...data,trainerId:S.me.role==='trainer'?S.me.id:null};try{await db.collection(col).doc(id).set(data);return true}catch(e){toast(e&&e.code==='quota_exceeded'?'Base de datos llena':'No se pudo guardar');console.error(e);return false}}
-async function patch(col,id,data){ntMine(col,id,data);try{await db.collection(col).doc(id).update(data);return true}catch(e){toast('No se pudo guardar');console.error(e);return false}}
+async function put(col,id,data){ntMine(col,id,data);if(NT.WATCH.includes(col)&&S.me)data={...data,_by:S.me.id};if(SCOPED.includes(col)&&!('trainerId' in data))data={...data,trainerId:ctxT()};if(col==='logs'&&!('trainerId' in data))data={...data,trainerId:S.me.role==='trainer'?S.me.id:null};try{await db.collection(col).doc(id).set(data);return true}catch(e){toast(e&&e.code==='quota_exceeded'?'Base de datos llena':'No se pudo guardar');console.error(e);return false}}
+async function patch(col,id,data){ntMine(col,id,data);if(NT.WATCH.includes(col)&&S.me)data={...data,_by:S.me.id};try{await db.collection(col).doc(id).update(data);return true}catch(e){toast('No se pudo guardar');console.error(e);return false}}
 async function del(col,id){ntMine(col,id);try{await db.collection(col).doc(id).delete();return true}catch(e){toast('No se pudo borrar');return false}}
 const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 
@@ -77,7 +77,7 @@ function subscribe(){
 async function startSession(email){
   const u=await db.collection('users').doc(email).get().then(x=>x.exists?{id:x.id,...x.data()}:null).catch(e=>{console.error(e);return null});
   if(!u)return false;
-  S.me=u;S.view='home';subscribe();render();return true;
+  S.me=u;S.view='home';subscribe();render();ntPush();return true;
 }
 const authMsg=e=>({'auth/invalid-credential':'Email o contraseña incorrectos.','auth/wrong-password':'Email o contraseña incorrectos.','auth/user-not-found':'Email o contraseña incorrectos.','auth/invalid-email':'Ese email no es válido.','auth/email-already-in-use':'Ya existe una cuenta con ese email.','auth/weak-password':'La contraseña tiene que tener al menos 6 caracteres.','auth/too-many-requests':'Demasiados intentos. Probá de nuevo en un rato.','auth/network-request-failed':'Sin conexión. Revisá internet.','auth/popup-blocked':'El navegador bloqueó la ventana de Google. Permití ventanas emergentes y probá de nuevo.','auth/account-exists-with-different-credential':'Ese email ya tiene cuenta con contraseña. Entrá con tu email.','auth/unauthorized-domain':'Este sitio no está autorizado en Firebase.'}[e&&e.code]||'No se pudo completar. Probá de nuevo.');
 async function createAccount(email,pass,u){
@@ -92,7 +92,7 @@ async function createAccount(email,pass,u){
 function saveSession(){}
 
 /* ---------- notifications ---------- */
-const NT={base:{},recent:new Map(),WATCH:['bookings','enrollments','changes','payments','links']};
+const NT={push:false,base:{},recent:new Map(),WATCH:['bookings','enrollments','changes','payments','links']};
 const ntDef={on:true,turnos:true,pagos:true,vinculos:true,rec:60};
 const ntPrefs=()=>({...ntDef,...((S.me&&S.me.notif)||{})});
 const ntSupported=()=>'Notification' in window;
@@ -102,7 +102,7 @@ function ntWasMine(c,id,d){const r=NT.recent.get(c+'/'+id);return !!r&&Date.now(
 async function ntShow(title,body,tag){
   const p=ntPrefs();if(!p.on)return;
   if(document.visibilityState==='visible'){toast(title+(body?' · '+body:''));return}
-  if(ntPerm()!=='granted')return;
+  if(ntPerm()!=='granted'||NT.push)return;
   const o={body,tag:tag||undefined,icon:'icons/icon-192.png',badge:'icons/icon-192.png',lang:'es'};
   try{const r=navigator.serviceWorker&&await navigator.serviceWorker.getRegistration();if(r){await r.showNotification(title,o);return}}catch(e){}
   try{new Notification(title,o)}catch(e){}
@@ -179,19 +179,21 @@ function ntSheet(){
       (tr?'':sw('pagos','Pagos','Cuando tu profe registra un pago'))+
       sw('vinculos',tr?'Solicitudes de alumnos':'Profes','Cuando '+(tr?'alguien quiere ser tu alumno':'un profe te acepta o te suma'))+
       '<label class="f">Recordarme cada clase<select data-nk="rec"'+(p.on?'':' disabled')+'>'+[[0,'No recordar'],[30,'30 minutos antes'],[60,'1 hora antes'],[120,'2 horas antes'],[1440,'El día anterior']].map(([v,l])=>'<option value="'+v+'"'+(+p.rec===v?' selected':'')+'>'+l+'</option>').join('')+'</select></label>'+
-      '<p class="xs mut" style="margin-bottom:14px">Los avisos llegan mientras Treno esté abierta o en segundo plano.</p><button class="btn g full" data-close>Listo</button>';
+      '<p class="xs mut" style="margin-bottom:14px">'+(NT.push?'Te llegan aunque Treno esté cerrada.':'Los avisos llegan mientras Treno esté abierta o en segundo plano.')+'</p><button class="btn g full" data-close>Listo</button>';
     document.getElementById('ntS').innerHTML=h};
   sheet('<div id="ntS"></div>');draw();
   const box=$sh.querySelector('.sheet');
   box.onchange=async e=>{const k=e.target.dataset.nk;if(!k)return;const v=k==='rec'?+e.target.value:e.target.checked;
     const n={...ntPrefs(),[k]:v};S.me={...S.me,notif:n};draw();
     if(k==='on'&&v&&ntPerm()==='default')await ntAsk(draw);
+    if(k==='on'){if(v)ntPush();else{NT.push=false;FB.pushDisable&&FB.pushDisable()}}
     await patch('users',S.me.id,{notif:n})};
   box.onclick=async e=>{if(e.target.closest('[data-nt=perm]'))await ntAsk(draw)};
 }
+async function ntPush(){if(S.me&&ntPrefs().on&&ntPerm()==='granted'&&FB.pushEnable){try{NT.push=!!(await FB.pushEnable(S.me.id))}catch(e){console.warn('push',e)}}}
 async function ntAsk(after){
   if(!ntSupported())return;
-  try{const r=await Notification.requestPermission();if(r==='granted'){toast('Notificaciones activadas');try{const g=navigator.serviceWorker&&await navigator.serviceWorker.getRegistration();g&&g.showNotification('Treno',{body:'Así te van a llegar los avisos.',icon:'icons/icon-192.png'})}catch(e){}}}catch(e){}
+  try{const r=await Notification.requestPermission();if(r==='granted'){ntPush();toast('Notificaciones activadas');try{const g=navigator.serviceWorker&&await navigator.serviceWorker.getRegistration();g&&g.showNotification('Treno',{body:'Así te van a llegar los avisos.',icon:'icons/icon-192.png'})}catch(e){}}}catch(e){}
   after&&after();
 }
 
@@ -891,7 +893,7 @@ const A={
     try{await FB.resetPassword(em);er.hidden=true;toast('Te mandamos un mail para cambiar la contraseña')}catch(e){er.textContent=authMsg(e);er.hidden=false}},
   regBack(){S.regStep=1;renderAuth()},
   regRole(el){const g=id=>(document.getElementById(id)||{}).value;S.reg={...S.reg,role:el.dataset.r,name:g('rName')||S.reg.name,email:g('rEmail')||S.reg.email,whatsapp:g('rWa')||S.reg.whatsapp};renderAuth()},
-  logout(){clearData();FB.signOut();S.me=null;S.view='home';S.pmMonth=null;S.pmFor=null;S.ctxT=null;S.tmMonth=null;S.wk=null;S.sub=null;S.authMode='login';render()},
+  logout(){if(NT.push&&FB.pushDisable)FB.pushDisable();NT.push=false;clearData();FB.signOut();S.me=null;S.view='home';S.pmMonth=null;S.pmFor=null;S.ctxT=null;S.tmMonth=null;S.wk=null;S.sub=null;S.authMode='login';render()},
   logoutAsk(){sheet('<h2>'+esc(S.me.name)+'</h2><p class="mut" style="margin:6px 0 18px">'+esc(S.me.email)+' · '+(S.me.role==='trainer'?'Entrenador':'Alumno')+'</p>'+(S.me.role==='trainer'?'<button class="btn g full" style="margin-bottom:10px" id="edT">Editar mis datos y WhatsApp</button>':'')+'<button class="btn g full" style="margin-bottom:10px" id="ntB">Notificaciones · <span class="mut">'+ntStatusLine()+'</span></button><button class="btn w full" id="lo">Cerrar sesión</button>');document.getElementById('ntB').onclick=()=>ntSheet();document.getElementById('lo').onclick=()=>{close();A.logout()};const ed=document.getElementById('edT');if(ed)ed.onclick=()=>editPersonSheet(S.me,false)},
   bookSlot(el){const s=D.slots.find(x=>x.id===el.dataset.id);if(!s)return;
     confirmSheet('Reservar clase',esc(fDate(s.date))+' a las '+esc(s.time)+'. Tu entrenador la tiene que confirmar.','Reservar',async()=>{
