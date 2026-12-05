@@ -762,7 +762,7 @@ agenda(){
   h+='<button class="btn full" style="margin-bottom:14px" data-act="openAssign">+ Asignar clases a un alumno</button>';
   h+=agendaCal();
   h+='<div class="sec">Planes mensuales por confirmar</div>';
-  h+=penE.length?penE.map(e=>{const u=userById(e.studentId)||{};return '<div class="card"><div class="between"><b>'+esc(u.name||'Alumno')+'</b><span class="pill">'+fMonth(e.month)+'</span></div><p class="sm" style="margin:6px 0 2px">'+esc(patternLabel(e.pattern))+'</p><p class="mut sm">'+e.classes+' clases × '+money(e.pricePerClass)+' = <b style="color:var(--acc)">'+money(e.total)+'</b>'+(e.companion?' · acompañado'+(e.companionName?' con '+esc(e.companionName):'')+' (c/u)':'')+'</p><div class="row" style="margin-top:10px"><button class="btn sm w" data-act="enReject" data-id="'+esc(e.id)+'">Rechazar</button><button class="btn sm" data-act="enConfirm" data-id="'+esc(e.id)+'">Confirmar plan</button>'+(u.whatsapp?'<a class="btn sm wa" target="_blank" rel="noopener" href="'+esc(waLink(u.whatsapp))+'">'+IC.wa+'</a>':'')+'</div></div>'}).join(''):'<div class="card empty">No hay planes pendientes.</div>';
+  h+=penE.length?penE.map(e=>{const u=userById(e.studentId)||{};return '<div class="card"><div class="between"><b>'+esc(u.name||'Alumno')+'</b><span class="pill">'+fMonth(e.month)+'</span></div><p class="sm" style="margin:6px 0 2px">'+esc(patternLabel(e.pattern))+'</p><p class="mut sm">'+e.classes+' clases × '+money(e.pricePerClass)+' = <b style="color:var(--acc)">'+money(e.total)+'</b>'+(e.companion?' · acompañado'+(e.companionName?' con '+esc(e.companionName):'')+' (c/u)':'')+'</p><button class="btn sm g full" style="margin-top:10px" data-act="enDetail" data-id="'+esc(e.id)+'">Ver detalle en el calendario</button><div class="row" style="margin-top:8px"><button class="btn sm w" data-act="enReject" data-id="'+esc(e.id)+'">Rechazar</button><button class="btn sm" data-act="enConfirm" data-id="'+esc(e.id)+'">Confirmar plan</button>'+(u.whatsapp?'<a class="btn sm wa" target="_blank" rel="noopener" href="'+esc(waLink(u.whatsapp))+'">'+IC.wa+'</a>':'')+'</div></div>'}).join(''):'<div class="card empty">No hay planes pendientes.</div>';
   h+='<div class="sec">Clases sueltas por confirmar</div>';
   h+=pend.length?pend.map(b=>{const u=userById(b.studentId)||{};return '<div class="slot"><div><div class="t">'+esc(b.time)+'</div><div class="sm">'+esc(u.name||'Alumno')+'</div><div class="xs mut">'+esc(relDay(b.date))+'</div></div><div class="row"><button class="btn sm w" data-act="rejectB" data-id="'+b.id+'">Rechazar</button><button class="btn sm" data-act="confirmB" data-id="'+b.id+'">Confirmar</button></div></div>'}).join(''):'<div class="card empty">No hay reservas pendientes.</div>';
   h+='<div class="sec">Pedidos de cambio de horario</div>';
@@ -1005,6 +1005,21 @@ const A={
   async enConfirm(el){const en=D.enrollments.find(e=>e.id===el.dataset.id);if(!en)return;
     for(const b of D.bookings.filter(b=>b.enrollmentId===en.id&&b.status==='pending'))await patch('bookings',b.id,{status:'confirmed'});
     if(await patch('enrollments',en.id,{status:'confirmed'}))toast('Plan confirmado')},
+  enDetail(el){const en=D.enrollments.find(e=>e.id===el.dataset.id);if(!en)return;
+    const u=userById(en.studentId)||{},mk=en.month,[y,m]=mk.split('-').map(Number),off=(new Date(y,m-1,1).getDay()+6)%7,t=today();
+    const bs=D.bookings.filter(b=>b.enrollmentId===en.id&&activeB(b));
+    let cal=['L','M','M','J','V','S','D'].map(x=>'<div class="h">'+x+'</div>').join('');
+    for(let i=0;i<off;i++)cal+='<div></div>';
+    monthDates(mk).forEach(d=>{const tm=[...new Set(bs.filter(b=>b.date===d).map(b=>b.time))].sort();
+      cal+='<div class="ed'+(tm.length?' on':'')+(d<t?' past':'')+'"><span class="n">'+(+d.slice(8))+'</span>'+tm.map(x=>'<span class="tm">'+esc(x)+'</span>').join('')+'</div>'});
+    sheet('<h2>Plan de '+esc(u.name||'Alumno')+'</h2><p class="mut sm" style="margin:4px 0 12px">'+fMonth(mk)+' · '+bs.length+' clase'+(bs.length===1?'':'s')+(en.companion?' · acompañado'+(en.companionName?' con '+esc(en.companionName):''):'')+'</p>'+
+      '<div class="ecal">'+cal+'</div>'+
+      '<p class="mut sm" style="margin:12px 0 4px">'+esc(patternLabel(en.pattern))+'</p><p class="sm">'+en.classes+' clases × '+money(en.pricePerClass)+' = <b style="color:var(--acc)">'+money(en.total)+'</b></p>'+
+      (en.status==='pending'?'<div class="grid2" style="margin-top:14px"><button class="btn w" id="edNo">Rechazar</button><button class="btn" id="edOk">Confirmar plan</button></div>':'')+
+      '<button class="btn g full" style="margin-top:10px" data-close>Cerrar</button>');
+    const ok=document.getElementById('edOk'),no=document.getElementById('edNo');
+    if(ok)ok.onclick=async()=>{ok.disabled=true;await A.enConfirm(el);close()};
+    if(no)no.onclick=()=>A.enReject(el)},
   enReject(el){const en=D.enrollments.find(e=>e.id===el.dataset.id);if(!en)return;
     confirmSheet('Rechazar plan','Se rechazan todas las clases de este plan.','Rechazar',async()=>{
       for(const b of D.bookings.filter(b=>b.enrollmentId===en.id&&activeB(b)))await patch('bookings',b.id,{status:'rejected'});
