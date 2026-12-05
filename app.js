@@ -756,6 +756,9 @@ agenda(){
   const pend=D.bookings.filter(b=>b.status==='pending'&&b.date>=t&&!penIds.has(b.enrollmentId)).sort(byDT);
   const chg=D.changes.filter(c=>c.status==='pending');
   let h=top('Agenda','Reservas y horarios');
+  const nPend=penE.length+pend.length+chg.length,tab=S.agTab||'res';
+  h+='<div class="seg"><button data-act="agTab" data-t="res" class="'+(tab==='res'?'on':'')+'">Reservas y alumnos'+(nPend?' <span class="pill warn" style="padding:1px 7px;margin-left:4px">'+nPend+'</span>':'')+'</button><button data-act="agTab" data-t="hor" class="'+(tab==='hor'?'on':'')+'">Mis horarios</button></div>';
+  if(tab==='res'){
   h+='<button class="btn full" style="margin-bottom:14px" data-act="openAssign">+ Asignar clases a un alumno</button>';
   h+=agendaCal();
   h+='<div class="sec">Planes mensuales por confirmar</div>';
@@ -764,7 +767,9 @@ agenda(){
   h+=pend.length?pend.map(b=>{const u=userById(b.studentId)||{};return '<div class="slot"><div><div class="t">'+esc(b.time)+'</div><div class="sm">'+esc(u.name||'Alumno')+'</div><div class="xs mut">'+esc(relDay(b.date))+'</div></div><div class="row"><button class="btn sm w" data-act="rejectB" data-id="'+b.id+'">Rechazar</button><button class="btn sm" data-act="confirmB" data-id="'+b.id+'">Confirmar</button></div></div>'}).join(''):'<div class="card empty">No hay reservas pendientes.</div>';
   h+='<div class="sec">Pedidos de cambio de horario</div>';
   h+=chg.length?chg.map(c=>{const u=userById(c.studentId)||{},b=D.bookings.find(x=>x.id===c.bookingId)||{};return '<div class="card"><b>'+esc(u.name||'Alumno')+'</b><p class="sm" style="margin:6px 0"><span class="mut">De</span> '+esc(fShort(b.date||''))+' '+esc(b.time||'')+' <span class="mut">a</span> <b style="color:var(--acc)">'+esc(fShort(c.newDate))+' '+esc(c.newTime)+'</b></p>'+(c.reason?'<p class="mut sm">“'+esc(c.reason)+'”</p>':'')+'<div class="row" style="margin-top:10px"><button class="btn sm w" data-act="rejectC" data-id="'+c.id+'">Rechazar</button><button class="btn sm" data-act="approveC" data-id="'+c.id+'">Aprobar cambio</button>'+(u.whatsapp?'<a class="btn sm wa" target="_blank" rel="noopener" href="'+esc(waLink(u.whatsapp))+'">'+IC.wa+'</a>':'')+'</div></div>'}).join(''):'<div class="card empty">No hay pedidos de cambio.</div>';
-  h+='<div class="sec" style="margin-top:26px">Horarios del mes</div>'+monthScheduler();
+  return h;
+  }
+  h+='<div class="sec" style="margin-top:4px">Horarios del mes</div>'+monthScheduler();
   const slots=D.slots.filter(s=>s.date>=t).sort(byDT).slice(0,80),days=[...new Set(slots.map(s=>s.date))];
   h+='<details class="card"><summary class="between" style="cursor:pointer;list-style:none"><b>Turnos día por día</b><span class="mut sm">Ver / quitar</span></summary><div style="margin-top:12px"><button class="btn sm g" data-act="newSlot" style="margin-bottom:10px">+ Turno especial</button>';
   if(!days.length)h+='<div class="empty">No hay turnos cargados.</div>';
@@ -918,6 +923,7 @@ const A={
     async()=>{const ok=await put('payments',p?p.id:payId(sid,m),{trainerId:ctxT(),studentId:sid,month:m,paid:true,amount:Number(document.getElementById('pyA').value.replace(/\D/g,''))||0,method:document.getElementById('pyM').value,paidAt:today()});if(ok)toast('Pago registrado');return ok})},
   openStudent(el){S.view='student';S.sub=el.dataset.id;S.studentTab='ficha';S.calMonth=null;render();scrollTo(0,0)},
   stTab(el){S.studentTab=el.dataset.t;render()},
+  agTab(el){S.agTab=el.dataset.t;render();scrollTo(0,0)},
   editStudent(el){const s=students().find(x=>x.id===el.dataset.id);if(!s)return;
     sheet('<h2>'+esc(s.name)+'</h2><form style="margin-top:14px"><label class="f">Cuota fija mensual ($, opcional)<input id="eFee" inputmode="numeric" value="'+esc(s.link.fee||'')+'"></label><p class="xs mut" style="margin-bottom:12px">Se usa solo si el alumno no tiene plan del mes con vos.</p><button class="btn full">Guardar</button></form>',
     async()=>{const ok=await patch('links',s.link.id,{fee:Number(document.getElementById('eFee').value.replace(/\D/g,''))||0});if(ok)toast('Guardado');return ok})},
