@@ -24,6 +24,11 @@ const shiftMonth=(k,n)=>{const [y,m]=k.split('-').map(Number);const d=new Date(y
 const relDay=s=>{const t=today();if(s===t)return 'Hoy';if(s===addDays(t,1))return 'Mañana';return fDate(s)};
 const initials=n=>(n||'?').split(/\s+/).slice(0,2).map(w=>w[0]).join('').toUpperCase();
 const waNum=n=>String(n||'').replace(/\D/g,'');
+// Teléfonos de Argentina: el +549 va fijo y se edita solo el resto (código de área sin 0 y número sin 15).
+const TEL='+549';
+const telLocal=n=>{let d=waNum(n);if(d.startsWith('549'))d=d.slice(3);else if(d.startsWith('54'))d=d.slice(2);return d.replace(/^0+/,'')};
+const telIn=(id,v,ph,req)=>'<span class="tel"><span class="pre">'+TEL+'</span><input id="'+id+'" type="tel" inputmode="numeric" autocomplete="tel-national" placeholder="'+(ph||'11 5555 1234')+'"'+(req?' required':'')+' value="'+esc(telLocal(v))+'"></span>';
+const telVal=id=>{const el=document.getElementById(id);if(!el)return '';const d=telLocal(el.value);return d?TEL+d:''};
 const waLink=(n,txt)=>'https://wa.me/'+waNum(n)+(txt?'?text='+encodeURIComponent(txt):'');
 const userById=id=>RAW.users.find(u=>u.id===id);
 const linkOf=(t,sid)=>RAW.links.find(l=>l.trainerId===t&&l.studentId===sid);
@@ -240,7 +245,7 @@ function renderAuth(){
     '<form id="reg1" class="card"><div id="rerr" class="err" hidden></div>'+
     '<label class="f">Nombre y apellido<input id="rName" required value="'+esc(r.name)+'"></label>'+
     '<label class="f">Email<input id="rEmail" type="email" required value="'+esc(r.email)+'"'+(r.linked?' readonly':'')+'></label>'+
-    '<label class="f">WhatsApp (con código de área)<input id="rWa" type="tel" inputmode="tel" placeholder="11 5555 1234" required value="'+esc(r.whatsapp)+'"></label>'+
+    '<label class="f">WhatsApp (código de área sin 0 y sin 15)'+telIn('rWa',r.whatsapp,'',1)+'</label>'+
     (r.linked?'':'<label class="f">Contraseña<input id="rPass" type="password" minlength="6" required autocomplete="new-password"></label>')+
     '<label class="chk"><input type="checkbox" required><span>Acepto los <a href="terminos.html" target="_blank" style="color:var(--acc)">términos</a> y la <a href="privacidad.html" target="_blank" style="color:var(--acc)">política de privacidad</a>.</span></label>'+(r.role==='trainer'?'<label class="f">Qué das (opcional)<input id="rBio" placeholder="Ej. Funcional y running" value="'+esc(r.bio)+'"></label><button class="btn full">Crear cuenta de profe</button>':'<button class="btn full">Siguiente: ficha médica</button>')+'</form><button class="btn g full" data-act="goLogin">Ya tengo cuenta</button></div>';
   }else{
@@ -258,10 +263,10 @@ function medFields(m){
   '<label class="f">Lesiones u operaciones<textarea id="mInj">'+esc(m.injuries)+'</textarea></label>'+
   '<label class="f">Medicación actual<input id="mMeds" value="'+esc(m.meds)+'"></label>'+
   '<label class="f">Alergias<input id="mAll" value="'+esc(m.allergies)+'"></label>'+
-  '<div class="grid2"><label class="f">Contacto de emergencia<input id="mEName" value="'+esc(m.emName)+'" required></label><label class="f">Teléfono emergencia<input id="mEPhone" type="tel" value="'+esc(m.emPhone)+'" required></label></div>'+
+  '<div class="grid2"><label class="f">Contacto de emergencia<input id="mEName" value="'+esc(m.emName)+'" required></label><label class="f">Teléfono emergencia'+telIn('mEPhone',m.emPhone,'11 5555 0000',1)+'</label></div>'+
   '<label class="chk"><input type="checkbox" id="mApto" '+(m.apto?'checked':'')+'><span>Tengo apto físico (certificado médico) vigente</span></label>';
 }
-function readMed(){const g=id=>document.getElementById(id);return{birth:g('mBirth').value,weight:g('mWeight').value.trim(),height:g('mHeight').value.trim(),blood:g('mBlood').value.trim(),insurance:g('mIns').value.trim(),conditions:g('mCond').value.trim(),injuries:g('mInj').value.trim(),meds:g('mMeds').value.trim(),allergies:g('mAll').value.trim(),emName:g('mEName').value.trim(),emPhone:g('mEPhone').value.trim(),apto:g('mApto').checked,updatedAt:new Date().toISOString()}}
+function readMed(){const g=id=>document.getElementById(id);return{birth:g('mBirth').value,weight:g('mWeight').value.trim(),height:g('mHeight').value.trim(),blood:g('mBlood').value.trim(),insurance:g('mIns').value.trim(),conditions:g('mCond').value.trim(),injuries:g('mInj').value.trim(),meds:g('mMeds').value.trim(),allergies:g('mAll').value.trim(),emName:g('mEName').value.trim(),emPhone:telVal('mEPhone'),apto:g('mApto').checked,updatedAt:new Date().toISOString()}}
 
 /* ---------- student views ---------- */
 const myB=()=>D.bookings.filter(b=>b.studentId===S.me.id);
@@ -911,10 +916,10 @@ function planSheet(p,sid){
 function openPlanSheet(id){const p=D.plans.find(x=>x.id===id);if(!p)return;sheet(planCard(p).replace('class="card"','class="card" style="border:0;padding:0;background:none"')+'<button class="btn g full" data-close>Cerrar</button>')}
 
 function editPersonSheet(u,isTrainer){
-  sheet('<h2>Editar datos</h2><form style="margin-top:14px"><label class="f">Nombre<input id="eName" required value="'+esc(u.name)+'"></label><label class="f">WhatsApp<input id="eWa" type="tel" required value="'+esc(u.whatsapp)+'"></label>'+
+  sheet('<h2>Editar datos</h2><form style="margin-top:14px"><label class="f">Nombre<input id="eName" required value="'+esc(u.name)+'"></label><label class="f">WhatsApp'+telIn('eWa',u.whatsapp,'',1)+'</label>'+
   (isTrainer?'<label class="f">Cuota mensual ($)<input id="eFee" inputmode="numeric" value="'+esc(u.fee||'')+'"></label>':'')+
   (FB.hasPassword()?'<label class="f">Nueva contraseña (dejar vacío para no cambiarla)<input id="ePass" type="password" minlength="6" autocomplete="new-password"></label>':'')+'<button class="btn full">Guardar</button></form>',
-  async()=>{const data={name:document.getElementById('eName').value.trim(),whatsapp:document.getElementById('eWa').value.trim()};
+  async()=>{const data={name:document.getElementById('eName').value.trim(),whatsapp:telVal('eWa')};
     if(isTrainer)data.fee=Number(document.getElementById('eFee').value.replace(/\D/g,''))||0;
     const pw=(document.getElementById('ePass')||{}).value;if(pw){try{await FB.setPassword(pw)}catch(e){toast(e&&e.code==='auth/requires-recent-login'?'Para cambiar la contraseña, cerrá sesión y volvé a entrar':authMsg(e));return false}}
     const ok=await patch('users',u.id,data);if(ok)toast('Datos guardados');return ok});
@@ -930,7 +935,7 @@ const A={
     if(!em){er.textContent='Escribí tu email arriba y tocá de nuevo.';er.hidden=false;return}
     try{await FB.resetPassword(em);er.hidden=true;toast('Te mandamos un mail para cambiar la contraseña')}catch(e){er.textContent=authMsg(e);er.hidden=false}},
   regBack(){S.regStep=1;renderAuth()},
-  regRole(el){const g=id=>(document.getElementById(id)||{}).value;S.reg={...S.reg,role:el.dataset.r,name:g('rName')||S.reg.name,email:g('rEmail')||S.reg.email,whatsapp:g('rWa')||S.reg.whatsapp};renderAuth()},
+  regRole(el){const g=id=>(document.getElementById(id)||{}).value;S.reg={...S.reg,role:el.dataset.r,name:g('rName')||S.reg.name,email:g('rEmail')||S.reg.email,whatsapp:telVal('rWa')||S.reg.whatsapp};renderAuth()},
   logout(){if(NT.push&&FB.pushDisable)FB.pushDisable();NT.push=false;clearData();FB.signOut();S.me=null;S.view='home';S.pmMonth=null;S.pmFor=null;S.ctxT=null;S.tmMonth=null;S.wk=null;S.sub=null;S.authMode='login';render()},
   logoutAsk(){sheet('<h2>'+esc(S.me.name)+'</h2><p class="mut" style="margin:6px 0 18px">'+esc(S.me.email)+' · '+(S.me.role==='trainer'?'Entrenador':'Alumno')+'</p>'+(S.me.role==='trainer'?'<button class="btn g full" style="margin-bottom:10px" id="edT">Editar mis datos y WhatsApp</button>':'')+'<button class="btn g full" style="margin-bottom:10px" id="ntB">Notificaciones · <span class="mut">'+ntStatusLine()+'</span></button><button class="btn w full" id="lo">Cerrar sesión</button>');document.getElementById('ntB').onclick=()=>ntSheet();document.getElementById('lo').onclick=()=>{close();A.logout()};const ed=document.getElementById('edT');if(ed)ed.onclick=()=>editPersonSheet(S.me,false)},
   bookSlot(el){const s=D.slots.find(x=>x.id===el.dataset.id);if(!s)return;
@@ -1087,9 +1092,9 @@ document.addEventListener('submit',async e=>{
   if(f.id==='reg1'){
     const em=document.getElementById('rEmail').value.trim().toLowerCase(),er=document.getElementById('rerr');
     if(!validId(em)){er.textContent='Ese email tiene caracteres no válidos.';er.hidden=false;return}
-    if(waNum(document.getElementById('rWa').value).length<8){er.textContent='Revisá el número de WhatsApp.';er.hidden=false;return}
+    if(telLocal(document.getElementById('rWa').value).length<10){er.textContent='Revisá el número de WhatsApp.';er.hidden=false;return}
     const role=S.reg.role==='trainer'?'trainer':'student';
-    S.reg={role,name:document.getElementById('rName').value.trim(),email:em,whatsapp:document.getElementById('rWa').value.trim(),pass:(document.getElementById('rPass')||{}).value||'',linked:S.reg.linked};
+    S.reg={role,name:document.getElementById('rName').value.trim(),email:em,whatsapp:telVal('rWa'),pass:(document.getElementById('rPass')||{}).value||'',linked:S.reg.linked};
     if(role==='trainer'){const u={role:'trainer',name:S.reg.name,email:em,whatsapp:S.reg.whatsapp,bio:((document.getElementById('rBio')||{}).value||'').trim(),createdAt:new Date().toISOString()};
       const btn=f.querySelector('button:not([type=button])');btn.disabled=true;
       const msg=await createAccount(em,S.reg.pass,u);if(msg){er.textContent=msg;er.hidden=false;btn.disabled=false}else toast('¡Bienvenido/a a Treno!');return}

@@ -68,6 +68,10 @@ a{color:var(--acc)}
 .tag{font-size:13px;padding:3px 9px;border-radius:8px;background:#232a17;color:#dfffa0}
 label.f{display:block;font-size:14px;color:var(--mut);margin-bottom:12px}
 label.f>input,label.f>select,label.f>textarea{display:block;width:100%;margin-top:6px;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px 14px;font-size:16px;color:var(--ink);outline:none}
+label.f .tel{display:flex;margin-top:6px;background:var(--bg);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+label.f .tel:focus-within{border-color:var(--acc)}
+label.f .tel .pre{display:flex;align-items:center;padding:0 10px 0 14px;font-size:16px;color:var(--mut);background:var(--s2);border-right:1px solid var(--line);user-select:none}
+label.f .tel input{flex:1;min-width:0;background:none;border:0;padding:12px 12px;font-size:16px;color:var(--ink);outline:none}
 label.f>textarea{min-height:84px;resize:vertical}
 label.f>input:focus,label.f>select:focus,label.f>textarea:focus{border-color:var(--acc)}
 .chk{display:flex;gap:10px;align-items:flex-start;font-size:15px;margin-bottom:12px;cursor:pointer}
