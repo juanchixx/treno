@@ -49,6 +49,7 @@ plan:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2
 user:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>',
 users:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2 20c.8-3.5 3.5-5 7-5s6.2 1.5 7 5"/><path d="M16 4.5a3.5 3.5 0 010 7M18 15c2 .6 3.4 2.2 4 5"/></svg>',
 pay:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="2" y="6" width="20" height="13" rx="3"/><path d="M2 10h20M6 15h4"/></svg>',
+pen:'<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M14 6l4 4"/></svg>',
 wa:'<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M12 2a10 10 0 00-8.6 15.1L2 22l5-1.3A10 10 0 1012 2zm0 18.2a8.2 8.2 0 01-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1112 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1-.7.8-.8 1-.3.2-.5.1a6.7 6.7 0 01-3.3-2.9c-.3-.4.3-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 00-.7.3 3 3 0 00-.9 2.2 5.2 5.2 0 001.1 2.7 11.9 11.9 0 004.6 4c1.7.7 2.4.8 3.2.7a2.8 2.8 0 001.8-1.3 2.3 2.3 0 00.2-1.3c-.1-.1-.3-.2-.5-.3z"/></svg>'
 };
 
@@ -355,18 +356,18 @@ function calendarBlock(sid){
   const first=new Date(y,m-1,1),days=new Date(y,m,0).getDate(),off=(first.getDay()+6)%7;
   const logs=RAW.logs.filter(l=>l.studentId===sid);
   const bk=(S.me.role==='trainer'?D:RAW).bookings.filter(b=>b.studentId===sid&&b.status==='confirmed');
-  const t=today();
+  const t=today(),sel=S.calDay&&S.calDay.startsWith(mk)?S.calDay:(mk===monthKey()?t:null);
   let cells=['L','M','M','J','V','S','D'].map(x=>'<div class="h">'+x+'</div>').join('');
   for(let i=0;i<off;i++)cells+='<div class="d x"></div>';
   for(let d=1;d<=days;d++){
     const ds=mk+'-'+String(d).padStart(2,'0'),dl=logs.filter(l=>l.date===ds),hasC=dl.some(l=>!isPersonal(l)),hasP=dl.some(isPersonal),has=dl.length>0,hasB=bk.some(b=>b.date===ds);
-    cells+='<div class="d'+(hasC?' has':hasP?' pers':'')+(ds===t?' today':'')+'" data-act="day" data-d="'+ds+'" data-s="'+esc(sid)+'">'+d+'<span class="m">'+(hasC?'<i></i>':'')+(hasP?'<i class="p"></i>':'')+(hasB&&!has?'<i class="b"></i>':'')+'</span><span class="dt">'+esc([...new Set(dl.flatMap(l=>isPersonal(l)&&l.kind?[l.kind,...(l.groups||[])]:(l.groups||[])))].slice(0,3).join(', ')||bk.filter(b=>b.date===ds).map(b=>b.time).join(' '))+'</span></div>';
+    cells+='<div class="d'+(hasC?' has':hasP?' pers':'')+(ds===t?' today':'')+(ds===sel?' sel':'')+'" data-act="calDay" data-d="'+ds+'">'+d+'<span class="m">'+(hasC?'<i></i>':'')+(hasP?'<i class="p"></i>':'')+(hasB&&!has?'<i class="b"></i>':'')+'</span><span class="dt">'+esc([...new Set(dl.flatMap(l=>isPersonal(l)&&l.kind?[l.kind,...(l.groups||[])]:(l.groups||[])))].slice(0,3).join(', ')||bk.filter(b=>b.date===ds).map(b=>b.time).join(' '))+'</span></div>';
   }
   const ml=logs.filter(l=>l.date.startsWith(mk));
   const cnt={};ml.forEach(l=>(l.groups||[]).forEach(g=>cnt[g]=(cnt[g]||0)+1));
   const top3=Object.entries(cnt).sort((a,b)=>b[1]-a[1]);
   return '<div class="card wide"><div class="between" style="margin-bottom:12px"><button class="btn sm g" data-act="calNav" data-n="-1" aria-label="Mes anterior">‹</button><h3>'+fMonth(mk)+'</h3><button class="btn sm g" data-act="calNav" data-n="1" aria-label="Mes siguiente">›</button></div><div class="cal">'+cells+'</div>'+
-  '<div class="row xs mut" style="margin-top:12px"><span class="row" style="gap:5px"><i class="dot" style="color:var(--acc)"></i>Clase</span><span class="row" style="gap:5px"><i class="dot" style="color:var(--vio)"></i>Personal</span><span class="row" style="gap:5px"><i class="dot" style="color:var(--blue)"></i>Clase reservada</span><span>Tocá un día para cargar</span></div></div>'+
+  '<div class="row xs mut" style="margin-top:12px"><span class="row" style="gap:5px"><i class="dot" style="color:var(--acc)"></i>Clase</span><span class="row" style="gap:5px"><i class="dot" style="color:var(--vio)"></i>Personal</span><span class="row" style="gap:5px"><i class="dot" style="color:var(--blue)"></i>Clase reservada</span><span>Tocá un día para ver el detalle</span></div></div>'+dayCard(sel,sid)+
   '<div class="card"><div class="between"><h3>'+ml.length+' entrenamiento'+(ml.length===1?'':'s')+' en '+MON[m-1]+'</h3></div><p class="xs mut" style="margin-top:4px">'+ml.filter(l=>!isPersonal(l)).length+' con profe · <span style="color:var(--vio)">'+(n=>n+' personal'+(n===1?'':'es'))(ml.filter(isPersonal).length)+'</span></p>'+(top3.length?'<div style="margin-top:12px">'+top3.map(([g,n])=>'<div class="between sm" style="margin-bottom:6px"><span style="width:110px">'+esc(g)+'</span><span class="grow" style="flex:1;height:8px;border-radius:4px;background:var(--s2);overflow:hidden"><span style="display:block;height:100%;width:'+(n/top3[0][1]*100)+'%;background:var(--acc)"></span></span><span style="width:24px;text-align:right">'+n+'</span></div>').join('')+'</div>':'<p class="mut sm" style="margin-top:6px">Sin cargas este mes.</p>')+
   '<button class="btn full" style="margin-top:14px" data-act="day" data-d="'+t+'" data-s="'+esc(sid)+'">'+(S.me.role==='trainer'?'Cargar clase de hoy':'+ Registrar entrenamiento de hoy')+'</button></div>';
 }
@@ -819,22 +820,54 @@ function confirmSheet(title,text,label,fn){
 }
 
 const KINDS=['Gimnasio','Running','Bici','Natación','Funcional','Deporte','Yoga / movilidad','Caminata','Otro'];
-function daySheet(d,sid){
-  const isT=S.me.role==='trainer';
+// Tarjeta del día elegido en el calendario: qué se entrenó y a qué hora, con un lápiz para editar.
+function dayCard(d,sid){
+  if(!d)return '';
+  const isT=S.me.role==='trainer',t=today();
   const logs=RAW.logs.filter(l=>l.studentId===sid&&l.date===d);
-  const canDel=l=>isT?(!isPersonal(l)&&tidOf(l)===S.me.id):isPersonal(l);
-  const sel=new Set();let kind='';
-  sheet('<h2>'+esc(fDate(d))+'</h2>'+(logs.length?'<div class="list" style="margin-top:8px">'+logs.map(l=>logItem(l,canDel(l)?'<button type="button" class="btn sm w" data-dl="'+l.id+'">Borrar</button>':'')).join('')+'</div>':'<p class="mut" style="margin-top:6px">No hay nada cargado este día.</p>')+
-  '<form style="margin-top:18px">'+(isT?'<div class="sec" style="margin-top:0">Clase: ¿qué se entrenó?</div>':'<div class="sec" style="margin-top:0;color:var(--vio)">Entrenamiento personal</div><div class="chips" id="kch">'+KINDS.map(k=>'<span class="chip kd" data-k="'+esc(k)+'">'+esc(k)+'</span>').join('')+'</div><label class="f" style="margin-top:14px">Duración (minutos)<input id="lMin" inputmode="numeric" placeholder="Ej. 45"></label><div class="sec">Grupos (opcional)</div>')+
-  '<div class="chips" id="gch">'+GROUPS.map(g=>'<span class="chip" data-g="'+esc(g)+'">'+esc(g)+'</span>').join('')+'</div>'+
-  '<label class="f" style="margin-top:14px">Notas (opcional)<textarea id="lNotes" placeholder="'+(isT?'Ej. sentadilla 4x8 con 60 kg':'Ej. 5 km a ritmo suave')+'"></textarea></label><div id="lErr" class="err" hidden>'+(isT?'Elegí al menos un grupo.':'Elegí el tipo de entrenamiento o algún grupo.')+'</div><button class="btn full">Guardar</button></form>',
+  const bk=(isT?D:RAW).bookings.filter(b=>b.studentId===sid&&b.date===d&&b.status==='confirmed').sort(byDT);
+  const canEd=l=>isT?(!isPersonal(l)&&tidOf(l)===S.me.id):isPersonal(l);
+  const used=new Set(),items=[];
+  bk.forEach(b=>{const l=logs.find(x=>!isPersonal(x)&&tidOf(x)===tidOf(b)&&!used.has(x.id));if(l)used.add(l.id);items.push({tm:(l&&l.time)||b.time,l,b})});
+  logs.filter(l=>!used.has(l.id)).forEach(l=>items.push({tm:l.time||'',l}));
+  items.sort((x,y)=>(x.tm||'99').localeCompare(y.tm||'99'));
+  let h='<div class="card dayc"><div class="between"><h3>'+esc(fDate(d))+'</h3>'+(d===t?'<span class="pill">Hoy</span>':'')+'</div>';
+  if(!items.length)h+='<p class="mut sm" style="margin-top:8px">'+(d>t?'No tenés nada para este día.':'No hay nada cargado este día.')+'</p>';
+  items.forEach(({tm,l,b})=>{
+    const P=l&&isPersonal(l),tid=tidOf(l||b);
+    const title=P?(l.kind||'Entrenamiento personal'):'Clase con '+tName(tid);
+    const meta=[tm?tm+' hs':'',P&&l.minutes?l.minutes+' min':'',P?'Personal':''].filter(Boolean).join(' · ');
+    let ed='';
+    if(l&&canEd(l))ed='<button class="btn sm g ic" data-act="editLog" data-id="'+esc(l.id)+'" aria-label="Editar">'+IC.pen+'<span>Editar</span></button>';
+    else if(!l&&isT&&tid===S.me.id&&d<=t)ed='<button class="btn sm g ic" data-act="day" data-d="'+d+'" data-s="'+esc(sid)+'" data-tm="'+esc(b.time)+'" aria-label="Cargar">'+IC.pen+'<span>Cargar</span></button>';
+    h+='<div class="dayi'+(P?' p':'')+'"><div class="between" style="align-items:flex-start;gap:10px"><div class="grow"><b>'+esc(title)+'</b><div class="xs mut" style="margin-top:2px">'+esc(meta)+'</div></div>'+ed+'</div>'+
+      (l&&(l.groups||[]).length?'<div class="chips" style="margin-top:8px">'+l.groups.map(g=>'<span class="tag">'+esc(g)+'</span>').join('')+'</div>':'')+
+      (l&&l.notes?'<p class="sm" style="margin-top:8px;white-space:pre-wrap">'+esc(l.notes)+'</p>':'')+
+      (!l?'<p class="xs mut" style="margin-top:6px">'+(d>t?'Clase reservada.':isT?'Todavía no cargaste lo que entrenaron.':'Tu profe todavía no cargó lo que entrenaron.')+'</p>':'')+'</div>';
+  });
+  if(d<=t)h+='<button class="btn g full" style="margin-top:12px" data-act="day" data-d="'+d+'" data-s="'+esc(sid)+'">'+(isT?'+ Cargar clase':'+ Agregar entrenamiento')+'</button>';
+  return h+'</div>';
+}
+function daySheet(d,sid,lid,tm){
+  const isT=S.me.role==='trainer';
+  const l=lid?RAW.logs.find(x=>x.id===lid):null;
+  const sel=new Set(l?l.groups||[]:[]);let kind=l&&l.kind||'';
+  const now=new Date(),tDef=l?(l.time||''):(tm||(d===today()?String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0'):''));
+  sheet('<h2>'+(l?'Editar entrenamiento':isT?'Cargar clase':'Nuevo entrenamiento')+'</h2><p class="mut sm" style="margin:4px 0 0">'+esc(fDate(d))+'</p>'+
+  '<form style="margin-top:16px">'+(isT?'<label class="f">Hora<input type="time" id="lTime" value="'+esc(tDef)+'"></label><div class="sec" style="margin-top:4px">¿Qué se entrenó?</div>':'<div class="sec" style="margin-top:0;color:var(--vio)">Entrenamiento personal</div><div class="chips" id="kch">'+KINDS.map(k=>'<span class="chip kd'+(k===kind?' on':'')+'" data-k="'+esc(k)+'">'+esc(k)+'</span>').join('')+'</div><div class="grid2" style="margin-top:14px"><label class="f">Hora<input type="time" id="lTime" value="'+esc(tDef)+'"></label><label class="f">Duración (min)<input id="lMin" inputmode="numeric" placeholder="Ej. 45" value="'+(l&&l.minutes?esc(l.minutes):'')+'"></label></div><div class="sec">Grupos (opcional)</div>')+
+  '<div class="chips" id="gch">'+GROUPS.map(g=>'<span class="chip'+(sel.has(g)?' on':'')+'" data-g="'+esc(g)+'">'+esc(g)+'</span>').join('')+'</div>'+
+  '<label class="f" style="margin-top:14px">Detalles (opcional)<textarea id="lNotes" placeholder="'+(isT?'Ej. sentadilla 4x8 con 60 kg':'Ej. 5 km a ritmo suave')+'">'+(l&&l.notes?esc(l.notes):'')+'</textarea></label><div id="lErr" class="err" hidden>'+(isT?'Elegí al menos un grupo.':'Elegí el tipo de entrenamiento o algún grupo.')+'</div><button class="btn full">Guardar</button>'+(l?'<button type="button" class="btn w full" style="margin-top:8px" id="lDel">Borrar</button>':'')+'</form>',
   async()=>{if(isT?!sel.size:(!kind&&!sel.size)){document.getElementById('lErr').hidden=false;return false}
-    const data={studentId:sid,date:d,groups:[...sel],notes:document.getElementById('lNotes').value.trim(),by:S.me.role,createdAt:new Date().toISOString()};
-    if(!isT){data.personal=true;data.trainerId=null;data.kind=kind;data.minutes=Number((document.getElementById('lMin').value||'').replace(/\D/g,''))||0}
+    const data={groups:[...sel],notes:document.getElementById('lNotes').value.trim(),time:document.getElementById('lTime').value||''};
+    if(!isT){data.kind=kind;data.minutes=Number((document.getElementById('lMin').value||'').replace(/\D/g,''))||0}
+    if(l)return patch('logs',l.id,data).then(ok=>{if(ok)toast('Cambios guardados');return ok});
+    Object.assign(data,{studentId:sid,date:d,by:S.me.role,createdAt:new Date().toISOString()});
+    if(!isT){data.personal=true;data.trainerId=null}
+    S.calDay=d;
     return put('logs',newId(),data).then(ok=>{if(ok)toast(isT?'Clase guardada':'Entrenamiento guardado');return ok})});
   $sh.querySelector('#gch').addEventListener('click',e=>{const c=e.target.closest('.chip');if(!c)return;const g=c.dataset.g;sel.has(g)?sel.delete(g):sel.add(g);c.classList.toggle('on')});
   const kc=$sh.querySelector('#kch');if(kc)kc.addEventListener('click',e=>{const c=e.target.closest('.chip');if(!c)return;kind=kind===c.dataset.k?'':c.dataset.k;kc.querySelectorAll('.chip').forEach(x=>x.classList.toggle('on',x.dataset.k===kind))});
-  $sh.querySelectorAll('[data-dl]').forEach(b=>b.onclick=async()=>{await del('logs',b.dataset.dl);close();toast('Borrado')});
+  const db=$sh.querySelector('#lDel');if(db)db.onclick=async()=>{if(await del('logs',l.id)){close();toast('Borrado')}};
 }
 
 function changeSheet(bid){
@@ -914,8 +947,10 @@ const A={
   async rejectC(el){if(await patch('changes',el.dataset.id,{status:'rejected'}))toast('Cambio rechazado')},
   newSlot(){slotSheet()},
   delSlot(el){const n=D.bookings.filter(b=>b.slotId===el.dataset.id&&activeB(b)).length;confirmSheet('Quitar horario',n?'Hay '+n+' reserva(s) en este horario; se van a cancelar.':'Se quita de la lista de horarios.','Quitar',async()=>{for(const b of D.bookings.filter(b=>b.slotId===el.dataset.id&&activeB(b)))await patch('bookings',b.id,{status:'cancelled'});await del('slots',el.dataset.id)})},
-  day(el){daySheet(el.dataset.d,el.dataset.s)},
-  calNav(el){S.calMonth=shiftMonth(S.calMonth||monthKey(),+el.dataset.n);render()},
+  day(el){daySheet(el.dataset.d,el.dataset.s,null,el.dataset.tm)},
+  calDay(el){S.calDay=el.dataset.d;render()},
+  editLog(el){const l=RAW.logs.find(x=>x.id===el.dataset.id);if(l)daySheet(l.date,l.studentId,l.id)},
+  calNav(el){S.calMonth=shiftMonth(S.calMonth||monthKey(),+el.dataset.n);S.calDay=null;render()},
   payNav(el){S.payMonth=shiftMonth(S.payMonth||monthKey(),+el.dataset.n);render()},
   async togglePay(el){const sid=el.dataset.id,m=el.dataset.m,p=payOf(sid,m),u=userById(sid)||{};
     if(p&&p.paid){await put('payments',p.id,{studentId:sid,month:m,paid:false,amount:0,paidAt:null,trainerId:ctxT()});return}
