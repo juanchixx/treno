@@ -94,6 +94,9 @@ try {
         key,
         onSnapshot(
           ref,
+          // Con caché local, el primer snapshot viene de la caché y, si el servidor no trae cambios,
+          // Firestore no avisa que ya sincronizó salvo que pidamos los cambios de metadata.
+          { includeMetadataChanges: true },
           (s) => {
             const docs = isDoc ? (s.exists() ? [{ id: s.id, ...s.data() }] : []) : s.docs.map((d) => ({ id: d.id, ...d.data() }));
             (parts[col] = parts[col] || new Map()).set(key, docs);
